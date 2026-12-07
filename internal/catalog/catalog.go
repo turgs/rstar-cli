@@ -51,14 +51,16 @@ type Domain struct {
 	Actions []Action `json:"actions"`
 }
 
-// All returns the v1 catalog. Identity, clients, and calendar/billing reads are
-// implemented; remaining ADR domains stay discoverable via describe.
+// All returns the v1 catalog. Identity, clients, calendar/billing reads, and
+// settings location/practitioner reads are implemented; remaining ADR domains
+// stay discoverable via describe.
 func All() []Domain {
 	return []Domain{
 		identityDomain(),
 		clientsDomain(),
 		calendarDomain(),
 		billingDomain(),
+		settingsDomain(),
 		// Roadmap domains (ADR 0001) — describe works; actions not implemented yet.
 		roadmapDomain("clinical", "rstar_clinical", "ReceptionStar Clinical",
 			"Case note and client file metadata. Bodies gated (PHI).",
@@ -71,12 +73,6 @@ func All() []Domain {
 			[]Action{
 				{Name: "list_templates", Summary: "List intake templates", ReadOnly: true},
 				{Name: "list_requests", Summary: "List intake requests", ReadOnly: true},
-			}),
-		roadmapDomain("settings", "rstar_settings", "ReceptionStar Settings",
-			"Locations, practitioners, closures, holidays, hours.",
-			[]Action{
-				{Name: "list_locations", Summary: "List locations", ReadOnly: true},
-				{Name: "list_practitioners", Summary: "List practitioners", ReadOnly: true},
 			}),
 		roadmapDomain("search", "rstar_search", "ReceptionStar Search",
 			"Cross-resource search.",
@@ -207,6 +203,35 @@ func billingDomain() Domain {
 			{
 				Name: "invoice_unbilled_appointments", Summary: "Invoice unbilled appointments",
 				ReadOnly: false, Implemented: false, Synthetic: true,
+			},
+		},
+	}
+}
+
+func settingsDomain() Domain {
+	return Domain{
+		Key:   "settings",
+		Tool:  "rstar_settings",
+		Title: "ReceptionStar Settings",
+		Blurb: "Locations and practitioners (reads). Closures, holidays, and hours stay later.",
+		Actions: []Action{
+			{
+				Name: "list_locations", Summary: "List locations (not archived)",
+				ReadOnly: true, Implemented: true, Method: "GET", Path: "/locations",
+				Params: []Param{
+					{Name: "page", In: "query", Type: "integer"},
+					{Name: "per_page", In: "query", Type: "integer", Description: "Default 25, max 100"},
+					{Name: "search", In: "query", Type: "string", Description: "Name/address search"},
+				},
+			},
+			{
+				Name: "list_practitioners", Summary: "List practitioners (staff who see clients)",
+				ReadOnly: true, Implemented: true, Method: "GET", Path: "/practitioners",
+				Params: []Param{
+					{Name: "page", In: "query", Type: "integer"},
+					{Name: "per_page", In: "query", Type: "integer", Description: "Default 25, max 100"},
+					{Name: "location_id", In: "query", Type: "string", Description: "Limit to practitioners at this location"},
+				},
 			},
 		},
 	}

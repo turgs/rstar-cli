@@ -13,7 +13,7 @@ func TestAllHasIdentityAndClients(t *testing.T) {
 			t.Fatalf("bad tool %q on %s", d.Tool, d.Key)
 		}
 	}
-	for _, want := range []string{"identity", "clients", "calendar", "billing"} {
+	for _, want := range []string{"identity", "clients", "calendar", "billing", "settings"} {
 		if !keys[want] {
 			t.Fatalf("missing domain %s", want)
 		}
@@ -99,5 +99,23 @@ func TestImplementedCalendarBillingReads(t *testing.T) {
 	unbilled, _ := FindAction(bill, "list_unbilled_appointments")
 	if !unbilled.Synthetic {
 		t.Fatal("list_unbilled_appointments must stay synthetic")
+	}
+}
+
+func TestImplementedSettingsReads(t *testing.T) {
+	set, _ := ByKey("settings")
+	for _, name := range []string{"list_locations", "list_practitioners"} {
+		a, ok := FindAction(set, name)
+		if !ok || !a.Implemented || a.Method == "" || a.Path == "" || !a.ReadOnly {
+			t.Fatalf("settings.%s missing binding: %+v ok=%v", name, a, ok)
+		}
+	}
+	loc, _ := FindAction(set, "list_locations")
+	if loc.Path != "/locations" || loc.Method != "GET" {
+		t.Fatalf("list_locations path/method: %+v", loc)
+	}
+	prac, _ := FindAction(set, "list_practitioners")
+	if prac.Path != "/practitioners" || prac.Method != "GET" {
+		t.Fatalf("list_practitioners path/method: %+v", prac)
 	}
 }

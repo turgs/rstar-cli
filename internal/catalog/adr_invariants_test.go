@@ -177,7 +177,8 @@ func TestADR_RequiredPathParamsDocumented(t *testing.T) {
 func TestADR_VerticalSliceIdentityClientsImplemented(t *testing.T) {
 	// Ticket turgs/rstar-issues#479: identity + clients thin slice is live.
 	// Ticket turgs/rstar-issues#505: calendar + billing reads join that set.
-	for _, key := range []string{"identity", "clients", "calendar", "billing"} {
+	// Ticket turgs/rstar-issues#611: settings location/practitioner reads join that set.
+	for _, key := range []string{"identity", "clients", "calendar", "billing", "settings"} {
 		d, ok := ByKey(key)
 		if !ok {
 			t.Fatalf("missing domain %s", key)
