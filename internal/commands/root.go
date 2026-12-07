@@ -102,6 +102,7 @@ func init() {
 	rootCmd.AddCommand(clientsCmd)
 	rootCmd.AddCommand(calendarCmd)
 	rootCmd.AddCommand(billingCmd)
+	rootCmd.AddCommand(settingsCmd)
 	rootCmd.AddCommand(commandsCmd)
 	rootCmd.AddCommand(mcpCmd)
 	rootCmd.AddCommand(skillCmd)
@@ -168,11 +169,13 @@ Live /api/v1 slice
   rstar billing invoices --json
   rstar billing invoice ID --json
   rstar billing unbilled --json
+  rstar settings locations --json
+  rstar settings practitioners --json
 
 MCP domain gateways (ADR 0001)
   One tool per domain; call { "action", "params" }.
   In-band describe on every tool. Read-only default; --writes to opt in.
-  --domains identity,clients,calendar,billing fails closed on unknown names.
+  --domains identity,clients,calendar,billing,settings fails closed on unknown names.
   Catalog module: internal/catalog (shared spine for hosted MCP).
 
 PHI

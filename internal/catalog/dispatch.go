@@ -73,7 +73,7 @@ func (d *Dispatcher) Call(ctx context.Context, domainKey, action string, params 
 		return nil, output.NewError(output.CodeNotImpl,
 			fmt.Sprintf("%s.%s is not implemented in this CLI build yet", dom.Key, act.Name),
 			output.ExitAPI).
-			WithHint("Implemented domains: identity, clients, calendar (reads), billing (reads). See catalog and ADR 0001.")
+			WithHint("Implemented domains: identity, clients, calendar (reads), billing (reads), settings (location/practitioner reads). See catalog and ADR 0001.")
 	}
 
 	switch dom.Key {
@@ -85,6 +85,8 @@ func (d *Dispatcher) Call(ctx context.Context, domainKey, action string, params 
 		return d.dispatchCalendar(ctx, act, params)
 	case "billing":
 		return d.dispatchBilling(ctx, act, params)
+	case "settings":
+		return d.dispatchSettings(ctx, act, params)
 	default:
 		return nil, output.NewError(output.CodeNotImpl, "domain not wired", output.ExitAPI)
 	}
@@ -333,6 +335,29 @@ func (d *Dispatcher) dispatchBilling(ctx context.Context, act Action, params map
 			return nil, err
 		}
 		return listResult(res, "unbilled appointments listed"), nil
+	default:
+		return nil, output.NewError(output.CodeUnknownAction, act.Name, output.ExitUsage)
+	}
+}
+
+func (d *Dispatcher) dispatchSettings(ctx context.Context, act Action, params map[string]any) (*Result, error) {
+	switch act.Name {
+	case "list_locations":
+		q := url.Values{}
+		copyQuery(q, params, "page", "per_page", "search")
+		res, err := d.Client.Get(ctx, "/locations", q)
+		if err != nil {
+			return nil, err
+		}
+		return listResult(res, "locations listed"), nil
+	case "list_practitioners":
+		q := url.Values{}
+		copyQuery(q, params, "page", "per_page", "location_id")
+		res, err := d.Client.Get(ctx, "/practitioners", q)
+		if err != nil {
+			return nil, err
+		}
+		return listResult(res, "practitioners listed"), nil
 	default:
 		return nil, output.NewError(output.CodeUnknownAction, act.Name, output.ExitUsage)
 	}

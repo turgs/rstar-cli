@@ -305,3 +305,51 @@ func TestBillingListAndShowInvoice(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 }
+
+func TestSettingsListLocationsAndPractitioners(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/v1/locations" && r.Method == http.MethodGet:
+			if r.URL.Query().Get("search") != "main" {
+				t.Fatalf("query %v", r.URL.Query())
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data":       map[string]any{"locations": []any{map[string]any{"id": "loc1", "name": "Main"}}},
+				"pagination": map[string]any{"page": 1, "per_page": 25, "total_count": 1, "total_pages": 1},
+			})
+		case r.URL.Path == "/api/v1/practitioners" && r.Method == http.MethodGet:
+			if r.URL.Query().Get("location_id") != "loc1" {
+				t.Fatalf("query %v", r.URL.Query())
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data":       map[string]any{"practitioners": []any{map[string]any{"id": "u1", "first_name": "Ann"}}},
+				"pagination": map[string]any{"page": 1, "per_page": 25, "total_count": 1, "total_pages": 1},
+			})
+		default:
+			t.Fatalf("%s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "t")}
+	d.Client.HTTPClient = srv.Client()
+
+	res, err := d.Call(context.Background(), "settings", "list_locations", map[string]any{"search": "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary != "locations listed" {
+		t.Fatalf("%+v", res)
+	}
+	locs := res.Data.(map[string]any)["locations"].([]any)
+	if len(locs) != 1 {
+		t.Fatalf("%#v", res.Data)
+	}
+
+	res, err = d.Call(context.Background(), "settings", "list_practitioners", map[string]any{"location_id": "loc1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary != "practitioners listed" {
+		t.Fatalf("%+v", res)
+	}
+}

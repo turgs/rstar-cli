@@ -2,9 +2,9 @@
 name: rstar
 description: |
   Interact with ReceptionStar via the rstar CLI and stdio MCP. Use for practice
-  identity, clients, calendar (appointments), billing (invoices/unbilled), and
-  (as the catalog grows) clinical metadata, intake, settings, search, webhooks,
-  and reports.
+  identity, clients, calendar (appointments), billing (invoices/unbilled),
+  settings (locations and practitioners), and (as the catalog grows) clinical
+  metadata, intake, search, webhooks, and reports.
 triggers:
   - rstar
   - /rstar
@@ -29,9 +29,9 @@ argument-hint: "[action] [args...]"
 3. **Auth first.** If calls fail with unauthorized/config errors, run `rstar doctor --json` and `rstar auth status --json`. Login: `rstar auth login --base-url https://PRACTICE.receptionstar.com TOKEN` (token from Settings > Your Account > API Keys).
 4. **PHI is real.** Client list/show is health-related personal data. Do not paste full client payloads into public tickets, chat logs, or commit messages. Prefer ids + sparse `--fields` when summarizing to a human. Invoice show is P2 — prefer `--fields` or `--view summary`.
 5. **Clinical bodies stay gated.** Clinical note bodies need explicit unlock and audit - never request `include_body` unless the user clearly needs the body and policy allows it. Clinical domain is not implemented in this slice.
-6. **Writes are explicit.** MCP defaults to read-only; only use `rstar mcp --writes` when the user asked to change data and the PAT has write scopes. CLI leaf mutations (when present) need `--write`. Calendar/billing **writes** stay not implemented. Client writes go through MCP + catalog (or CLI with `--write` when wired).
+6. **Writes are explicit.** MCP defaults to read-only; only use `rstar mcp --writes` when the user asked to change data and the PAT has write scopes. CLI leaf mutations (when present) need `--write`. Calendar/billing **writes** stay not implemented. Settings stays read-only (no closures/hours writes). Client writes go through MCP + catalog (or CLI with `--write` when wired).
 7. **One practice per profile.** The API is practice-host scoped. `rstar identity practices` shows the active profile base URL - not a multi-tenant dump.
-8. **MCP shares the catalog.** `rstar mcp` serves ADR domain gateways (`rstar_identity`, `rstar_clients`, `rstar_calendar`, `rstar_billing`, …) with `{action,params}` and in-band `describe`. It does not shell out to CLI subprocesses.
+8. **MCP shares the catalog.** `rstar mcp` serves ADR domain gateways (`rstar_identity`, `rstar_clients`, `rstar_calendar`, `rstar_billing`, `rstar_settings`, …) with `{action,params}` and in-band `describe`. It does not shell out to CLI subprocesses.
 
 ## Decision tree
 
@@ -47,7 +47,9 @@ Need ReceptionStar data or action?
 ├── Invoices? → rstar billing invoices --json
 ├── One invoice? → rstar billing invoice ID --view summary --json
 ├── Unbilled? → rstar billing unbilled --json
-├── Long agent session? → rstar mcp (read-only) or rstar mcp --domains identity,clients,calendar,billing
+├── Locations? → rstar settings locations --json
+├── Practitioners? → rstar settings practitioners --json
+├── Long agent session? → rstar mcp (read-only) or rstar mcp --domains identity,clients,calendar,billing,settings
 └── Unknown command? → rstar commands --json | rstar help --agent
 ```
 
@@ -55,12 +57,13 @@ Need ReceptionStar data or action?
 
 ```bash
 claude mcp add rstar -- rstar mcp
-claude mcp add rstar -- rstar mcp --domains identity,clients,calendar,billing
+claude mcp add rstar -- rstar mcp --domains identity,clients,calendar,billing,settings
 claude mcp add rstar -- rstar mcp --writes   # only when writes are required
 ```
 
-Call tools as `{"action":"list","params":{"search":"ann"}}` (clients) or
-`{"action":"list","params":{"from_date":"2026-01-01"}}` (calendar). First call
+Call tools as `{"action":"list","params":{"search":"ann"}}` (clients),
+`{"action":"list","params":{"from_date":"2026-01-01"}}` (calendar), or
+`{"action":"list_locations","params":{}}` (settings). First call
 `{"action":"describe"}` on an unfamiliar tool.
 
 ## Install this skill

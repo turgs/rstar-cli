@@ -72,3 +72,59 @@ func TestRailsUnbilledAppointmentsPath(t *testing.T) {
 		t.Fatalf("%#v", data)
 	}
 }
+
+// Rails contract: LocationsController#index + PractitionersController#index.
+// Sources: ReceptionStar app/controllers/api/v1/locations_controller.rb
+//          app/controllers/api/v1/practitioners_controller.rb
+
+func TestRailsLocationsListFilters(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/locations" {
+			t.Fatalf("%s %s", r.Method, r.URL.Path)
+		}
+		q := r.URL.Query()
+		if q.Get("search") != "clinic" {
+			t.Fatalf("search %q", q.Get("search"))
+		}
+		if q.Get("page") != "2" {
+			t.Fatalf("page %q", q.Get("page"))
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data":       map[string]any{"locations": []any{}},
+			"pagination": map[string]any{"page": 2, "per_page": 25, "total_count": 0, "total_pages": 0},
+		})
+	}))
+	defer srv.Close()
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "t")}
+	d.Client.HTTPClient = srv.Client()
+	_, err := d.Call(context.Background(), "settings", "list_locations", map[string]any{
+		"search": "clinic",
+		"page":   "2",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRailsPractitionersListLocationFilter(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/practitioners" {
+			t.Fatalf("%s %s", r.Method, r.URL.Path)
+		}
+		if r.URL.Query().Get("location_id") != "loc9" {
+			t.Fatalf("location_id %q", r.URL.Query().Get("location_id"))
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data": map[string]any{"practitioners": []any{}},
+		})
+	}))
+	defer srv.Close()
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "t")}
+	d.Client.HTTPClient = srv.Client()
+	_, err := d.Call(context.Background(), "settings", "list_practitioners", map[string]any{
+		"location_id": "loc9",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
