@@ -144,3 +144,62 @@ func TestMCPCalendarShowPathInjection(t *testing.T) {
 		t.Fatal("request escaped to server")
 	}
 }
+
+func TestMCPBillingPaymentsAndCreditsReads(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/payments":
+			if r.URL.Query().Get("from") != "2026-03-01" || r.URL.Query().Get("to") != "2026-03-31" {
+				t.Fatalf("payments query %v", r.URL.Query())
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{"payments": []any{map[string]any{"id": "p1", "amount": 90.0}}},
+			})
+		case "/api/v1/payments/p1":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{"payment": map[string]any{"id": "p1", "amount": 90.0}},
+			})
+		case "/api/v1/credits":
+			if r.URL.Query().Get("status") != "2" {
+				t.Fatalf("credits query %v", r.URL.Query())
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{"credits": []any{map[string]any{"id": "cr1", "status": "active"}}},
+			})
+		case "/api/v1/credits/cr1":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{"credit": map[string]any{"id": "cr1", "status": "active"}},
+			})
+		default:
+			t.Fatalf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+
+	client := apiclient.New(srv.URL, "tok")
+	client.HTTPClient = srv.Client()
+	s, err := New(client, catalog.ProfileInfo{}, Config{ReadOnly: true, Domains: []string{"billing"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dom := s.Domains()[0]
+	if len(dom.Actions) != 7 {
+		t.Fatalf("expected 7 readonly billing actions, got %d: %+v", len(dom.Actions), dom.Actions)
+	}
+
+	calls := []map[string]any{
+		{"action": "list_payments", "params": map[string]any{"from": "2026-03-01", "to": "2026-03-31"}},
+		{"action": "show_payment", "params": map[string]any{"id": "p1"}},
+		{"action": "list_credits", "params": map[string]any{"status": "2"}},
+		{"action": "show_credit", "params": map[string]any{"id": "cr1"}},
+	}
+	for _, call := range calls {
+		raw, _ := json.Marshal(call)
+		res, err := s.handleTool(context.Background(), nil, dom, &mcp.CallToolRequest{
+			Params: &mcp.CallToolParamsRaw{Name: dom.Tool, Arguments: raw},
+		})
+		if err != nil || res.IsError {
+			t.Fatalf("%v: err=%v res=%+v", call["action"], err, res)
+		}
+	}
+}

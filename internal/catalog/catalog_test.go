@@ -86,10 +86,15 @@ func TestImplementedCalendarBillingReads(t *testing.T) {
 	}
 
 	bill, _ := ByKey("billing")
-	for _, name := range []string{"list_invoices", "show_invoice", "list_unbilled_appointments"} {
+	for _, name := range []string{
+		"list_invoices", "show_invoice",
+		"list_payments", "show_payment",
+		"list_credits", "show_credit",
+		"list_unbilled_appointments",
+	} {
 		a, ok := FindAction(bill, name)
-		if !ok || !a.Implemented || a.Method == "" || a.Path == "" {
-			t.Fatalf("billing.%s missing binding: %+v ok=%v", name, a, ok)
+		if !ok || !a.Implemented || !a.ReadOnly || a.Method == "" || a.Path == "" {
+			t.Fatalf("billing.%s missing readonly binding: %+v ok=%v", name, a, ok)
 		}
 	}
 	a, ok := FindAction(bill, "invoice_unbilled_appointments")

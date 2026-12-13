@@ -175,12 +175,14 @@ func TestCalendarShowPathInjectionRejected(t *testing.T) {
 
 func TestBillingShowPathInjectionRejected(t *testing.T) {
 	d := &Dispatcher{Client: apiclient.New("https://example.com", "t")}
-	_, err := d.Call(context.Background(), "billing", "show_invoice", map[string]any{"id": "a/b"})
-	if err == nil {
-		t.Fatal("expected reject")
-	}
-	if output.AsCLIError(err).Body.Code != output.CodeUsage {
-		t.Fatalf("got %v", err)
+	for _, action := range []string{"show_invoice", "show_payment", "show_credit"} {
+		_, err := d.Call(context.Background(), "billing", action, map[string]any{"id": "a/b"})
+		if err == nil {
+			t.Fatalf("%s: expected reject", action)
+		}
+		if output.AsCLIError(err).Body.Code != output.CodeUsage {
+			t.Fatalf("%s: got %v", action, err)
+		}
 	}
 }
 
@@ -302,6 +304,85 @@ func TestBillingListAndShowInvoice(t *testing.T) {
 		t.Fatal(err)
 	}
 	if res.Summary != "unbilled appointments listed" {
+		t.Fatalf("%+v", res)
+	}
+}
+
+func TestBillingListAndShowPaymentsAndCredits(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/v1/payments" && r.Method == http.MethodGet:
+			q := r.URL.Query()
+			if q.Get("invoice_id") != "inv1" || q.Get("from") != "2026-03-01" || q.Get("to") != "2026-03-31" || q.Get("fields") != "id,amount,date" {
+				t.Fatalf("payments query %v", q)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data":       map[string]any{"payments": []any{map[string]any{"id": "pay1", "amount": 150.0}}},
+				"pagination": map[string]any{"page": 1, "per_page": 25, "total_count": 1, "total_pages": 1},
+			})
+		case r.URL.Path == "/api/v1/payments/pay1" && r.Method == http.MethodGet:
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{"payment": map[string]any{"id": "pay1", "amount": 150.0}},
+			})
+		case r.URL.Path == "/api/v1/credits" && r.Method == http.MethodGet:
+			q := r.URL.Query()
+			if q.Get("client_id") != "c1" || q.Get("status") != "2" || q.Get("fields") != "id,status,total_amount" {
+				t.Fatalf("credits query %v", q)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data":       map[string]any{"credits": []any{map[string]any{"id": "crd1", "status": "active"}}},
+				"pagination": map[string]any{"page": 1, "per_page": 25, "total_count": 1, "total_pages": 1},
+			})
+		case r.URL.Path == "/api/v1/credits/crd1" && r.Method == http.MethodGet:
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{"credit": map[string]any{"id": "crd1", "status": "active"}},
+			})
+		default:
+			t.Fatalf("%s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "t")}
+	d.Client.HTTPClient = srv.Client()
+
+	res, err := d.Call(context.Background(), "billing", "list_payments", map[string]any{
+		"invoice_id": "inv1",
+		"from":       "2026-03-01",
+		"to":         "2026-03-31",
+		"fields":     "id,amount,date",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary != "payments listed" {
+		t.Fatalf("%+v", res)
+	}
+
+	res, err = d.Call(context.Background(), "billing", "show_payment", map[string]any{"id": "pay1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary != "payment pay1" || res.Data.(map[string]any)["payment"].(map[string]any)["id"] != "pay1" {
+		t.Fatalf("%+v", res)
+	}
+
+	res, err = d.Call(context.Background(), "billing", "list_credits", map[string]any{
+		"client_id": "c1",
+		"status":    "2",
+		"fields":    "id,status,total_amount",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary != "credits listed" {
+		t.Fatalf("%+v", res)
+	}
+
+	res, err = d.Call(context.Background(), "billing", "show_credit", map[string]any{"id": "crd1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary != "credit crd1" || res.Data.(map[string]any)["credit"].(map[string]any)["id"] != "crd1" {
 		t.Fatalf("%+v", res)
 	}
 }

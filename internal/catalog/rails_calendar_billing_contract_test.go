@@ -73,6 +73,68 @@ func TestRailsUnbilledAppointmentsPath(t *testing.T) {
 	}
 }
 
+// Rails contract: PaymentsController#index and CreditsController#index filters.
+// Sources: ReceptionStar app/controllers/api/v1/payments_controller.rb
+//          app/controllers/api/v1/credits_controller.rb
+
+func TestRailsPaymentsListFilters(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/payments" {
+			t.Fatalf("%s %s", r.Method, r.URL.Path)
+		}
+		q := r.URL.Query()
+		if q.Get("from") != "2026-03-01" || q.Get("to") != "2026-03-31" {
+			t.Fatalf("date range: %v", q)
+		}
+		if q.Get("invoice_id") != "inv_1" || q.Get("per_page") != "50" {
+			t.Fatalf("query: %v", q)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data":       map[string]any{"payments": []any{}},
+			"pagination": map[string]any{"page": 1, "per_page": 50, "total_count": 0, "total_pages": 0},
+		})
+	}))
+	defer srv.Close()
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "t")}
+	d.Client.HTTPClient = srv.Client()
+	_, err := d.Call(context.Background(), "billing", "list_payments", map[string]any{
+		"from":       "2026-03-01",
+		"to":         "2026-03-31",
+		"invoice_id": "inv_1",
+		"per_page":   50,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRailsCreditsListFilters(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/credits" {
+			t.Fatalf("%s %s", r.Method, r.URL.Path)
+		}
+		q := r.URL.Query()
+		if q.Get("client_id") != "cli_1" || q.Get("status") != "2" || q.Get("page") != "2" {
+			t.Fatalf("query: %v", q)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data":       map[string]any{"credits": []any{}},
+			"pagination": map[string]any{"page": 2, "per_page": 25, "total_count": 0, "total_pages": 0},
+		})
+	}))
+	defer srv.Close()
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "t")}
+	d.Client.HTTPClient = srv.Client()
+	_, err := d.Call(context.Background(), "billing", "list_credits", map[string]any{
+		"client_id": "cli_1",
+		"status":    "2",
+		"page":      2,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // Rails contract: LocationsController#index + PractitionersController#index.
 // Sources: ReceptionStar app/controllers/api/v1/locations_controller.rb
 //          app/controllers/api/v1/practitioners_controller.rb
