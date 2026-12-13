@@ -169,7 +169,7 @@ func TestRailsTaxSummaryQueryParams(t *testing.T) {
 	res, err := d.Call(context.Background(), "reports", "tax_summary", map[string]any{
 		"from_date":      "2026-03-01",
 		"to_date":        "2026-03-31",
-		"include_detail": "true", // string form from CLI/MCP
+		"include_detail": true,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -423,9 +423,14 @@ func (d *Dispatcher) dispatchReports(ctx context.Context, act Action, params map
 	case "tax_summary":
 		q := url.Values{}
 		copyQuery(q, params, "from_date", "to_date")
-		// Rails include_detail is boolean; only send when truthy (default omits detail).
-		if truthyParam(params, "include_detail") {
-			q.Set("include_detail", "true")
+		if v, supplied := params["include_detail"]; supplied {
+			includeDetail, ok := v.(bool)
+			if !ok {
+				return nil, output.ErrUsage("params.include_detail must be a boolean")
+			}
+			if includeDetail {
+				q.Set("include_detail", "true")
+			}
 		}
 		res, err := d.Client.Get(ctx, "/reports/tax_summary", q)
 		if err != nil {
@@ -434,26 +439,6 @@ func (d *Dispatcher) dispatchReports(ctx context.Context, act Action, params map
 		return &Result{Data: res.Data(), Summary: "tax summary", Meta: metaFrom(res)}, nil
 	default:
 		return nil, output.NewError(output.CodeUnknownAction, act.Name, output.ExitUsage)
-	}
-}
-
-// truthyParam is true for bool true and common string/number truthy forms from MCP/CLI.
-func truthyParam(params map[string]any, key string) bool {
-	v, ok := params[key]
-	if !ok || v == nil {
-		return false
-	}
-	switch t := v.(type) {
-	case bool:
-		return t
-	case string:
-		s := strings.TrimSpace(strings.ToLower(t))
-		return s == "true" || s == "1" || s == "yes"
-	case int, int32, int64, float32, float64:
-		return fmt.Sprint(t) != "0"
-	default:
-		s := strings.TrimSpace(strings.ToLower(fmt.Sprint(t)))
-		return s == "true" || s == "1" || s == "yes"
 	}
 }
 
