@@ -325,6 +325,42 @@ func (d *Dispatcher) dispatchBilling(ctx context.Context, act Action, params map
 			return nil, err
 		}
 		return &Result{Data: res.Data(), Summary: "invoice " + id, Meta: metaFrom(res)}, nil
+	case "list_payments":
+		q := url.Values{}
+		copyQuery(q, params, "page", "per_page", "invoice_id", "from", "to", "fields")
+		res, err := d.Client.Get(ctx, "/payments", q)
+		if err != nil {
+			return nil, err
+		}
+		return listResult(res, "payments listed"), nil
+	case "show_payment":
+		id, err := requireID(params)
+		if err != nil {
+			return nil, err
+		}
+		res, err := d.Client.Get(ctx, "/payments/"+url.PathEscape(id), nil)
+		if err != nil {
+			return nil, err
+		}
+		return &Result{Data: res.Data(), Summary: "payment " + id, Meta: metaFrom(res)}, nil
+	case "list_credits":
+		q := url.Values{}
+		copyQuery(q, params, "page", "per_page", "client_id", "status", "fields")
+		res, err := d.Client.Get(ctx, "/credits", q)
+		if err != nil {
+			return nil, err
+		}
+		return listResult(res, "credits listed"), nil
+	case "show_credit":
+		id, err := requireID(params)
+		if err != nil {
+			return nil, err
+		}
+		res, err := d.Client.Get(ctx, "/credits/"+url.PathEscape(id), nil)
+		if err != nil {
+			return nil, err
+		}
+		return &Result{Data: res.Data(), Summary: "credit " + id, Meta: metaFrom(res)}, nil
 	case "list_unbilled_appointments":
 		q := url.Values{}
 		copyQuery(q, params, "page", "per_page")

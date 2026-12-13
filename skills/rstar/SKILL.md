@@ -46,6 +46,10 @@ Need ReceptionStar data or action?
 ├── Appointment types? → rstar calendar types --json
 ├── Invoices? → rstar billing invoices --json
 ├── One invoice? → rstar billing invoice ID --view summary --json
+├── Payments? → rstar billing payments --from YYYY-MM-DD --to YYYY-MM-DD --json
+├── One payment? → rstar billing payment ID --json
+├── Credits? → rstar billing credits --json
+├── One credit? → rstar billing credit ID --json
 ├── Unbilled? → rstar billing unbilled --json
 ├── Long agent session? → rstar mcp (read-only) or rstar mcp --domains identity,clients,calendar,billing
 └── Unknown command? → rstar commands --json | rstar help --agent
