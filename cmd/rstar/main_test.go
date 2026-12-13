@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -67,6 +69,32 @@ func TestBinarySmoke(t *testing.T) {
 	}
 	if !strings.Contains(string(out), "Agent invariants") {
 		t.Fatalf("skill: %s", out)
+	}
+}
+
+func TestSettingsListFlags(t *testing.T) {
+	bin := buildTestBinary(t)
+	for _, resource := range []string{"locations", "practitioners"} {
+		t.Run(resource, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				q := r.URL.Query()
+				if r.Method != http.MethodGet || r.URL.Path != "/api/v1/"+resource ||
+					q.Get("fields") != "id" || q.Get("per_page") != "0" || q.Has("page") {
+					t.Errorf("unexpected request: %s %s", r.Method, r.URL)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				_, _ = w.Write([]byte(`{"data":{"` + resource + `":[{"id":"test-id"}]}}`))
+			}))
+			defer srv.Close()
+
+			cmd := exec.Command(bin, "settings", resource, "--fields", "id", "--per-page", "0", "--json")
+			cmd.Env = append(os.Environ(), "RSTAR_CONFIG_DIR="+t.TempDir(), "RSTAR_BASE_URL="+srv.URL, "RSTAR_TOKEN=test-token", "RSTAR_PROFILE=")
+			out, err := cmd.CombinedOutput()
+			if err != nil || !strings.Contains(string(out), `"id": "test-id"`) {
+				t.Fatalf("settings %s: err=%v out=%s", resource, err, out)
+			}
+		})
 	}
 }
 

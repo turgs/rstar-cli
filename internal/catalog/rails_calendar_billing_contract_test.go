@@ -134,3 +134,61 @@ func TestRailsCreditsListFilters(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Rails contract: LocationsController#index + PractitionersController#index.
+// Sources: ReceptionStar app/controllers/api/v1/locations_controller.rb
+//          app/controllers/api/v1/practitioners_controller.rb
+
+func TestRailsLocationsListFilters(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/locations" ||
+			q.Get("search") != "clinic" || q.Get("page") != "2" ||
+			q.Get("per_page") != "10" || q.Get("fields") != "id,name" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data":       map[string]any{"locations": []any{}},
+			"pagination": map[string]any{"page": 2, "per_page": 10, "total_count": 0, "total_pages": 0},
+		})
+	}))
+	defer srv.Close()
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "t")}
+	d.Client.HTTPClient = srv.Client()
+	_, err := d.Call(context.Background(), "settings", "list_locations", map[string]any{
+		"search":   "clinic",
+		"page":     2,
+		"per_page": 10,
+		"fields":   "id,name",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRailsPractitionersListLocationFilter(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/practitioners" ||
+			q.Get("location_id") != "loc9" || q.Get("fields") != "id,full_name" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data": map[string]any{"practitioners": []any{}},
+		})
+	}))
+	defer srv.Close()
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "t")}
+	d.Client.HTTPClient = srv.Client()
+	_, err := d.Call(context.Background(), "settings", "list_practitioners", map[string]any{
+		"location_id": "loc9",
+		"fields":      "id,full_name",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
