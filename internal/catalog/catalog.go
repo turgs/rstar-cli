@@ -171,7 +171,7 @@ func billingDomain() Domain {
 		Key:   "billing",
 		Tool:  "rstar_billing",
 		Title: "ReceptionStar Billing",
-		Blurb: "Invoices and unbilled appointment composites (P2; prefer sparse fields).",
+		Blurb: "Invoices, payments, credits, and unbilled appointment composites (P2; prefer sparse fields).",
 		Actions: []Action{
 			{
 				Name: "list_invoices", Summary: "List invoices (paginated)",
@@ -192,6 +192,43 @@ func billingDomain() Domain {
 					{Name: "id", In: "path", Type: "string", Required: true},
 					{Name: "fields", In: "query", Type: "string"},
 					{Name: "view", In: "query", Type: "string", Description: "summary omits line items/payments"},
+				},
+			},
+			{
+				Name: "list_payments", Summary: "List payments (paginated)",
+				ReadOnly: true, Implemented: true, Method: "GET", Path: "/payments",
+				Params: []Param{
+					{Name: "page", In: "query", Type: "integer"},
+					{Name: "per_page", In: "query", Type: "integer", Description: "Default 25, max 100"},
+					{Name: "invoice_id", In: "query", Type: "string"},
+					{Name: "from", In: "query", Type: "string", Description: "Payment date >= YYYY-MM-DD"},
+					{Name: "to", In: "query", Type: "string", Description: "Payment date <= YYYY-MM-DD"},
+					{Name: "fields", In: "query", Type: "string", Description: "Sparse field list"},
+				},
+			},
+			{
+				Name: "show_payment", Summary: "Show one payment by id",
+				ReadOnly: true, Implemented: true, Method: "GET", Path: "/payments/{id}",
+				Params: []Param{
+					{Name: "id", In: "path", Type: "string", Required: true},
+				},
+			},
+			{
+				Name: "list_credits", Summary: "List credits (paginated)",
+				ReadOnly: true, Implemented: true, Method: "GET", Path: "/credits",
+				Params: []Param{
+					{Name: "page", In: "query", Type: "integer"},
+					{Name: "per_page", In: "query", Type: "integer", Description: "Default 25, max 100"},
+					{Name: "client_id", In: "query", Type: "string"},
+					{Name: "status", In: "query", Type: "string", Description: "Credit status id (1=draft, 2=active, 3=void)"},
+					{Name: "fields", In: "query", Type: "string", Description: "Sparse field list"},
+				},
+			},
+			{
+				Name: "show_credit", Summary: "Show one credit by id",
+				ReadOnly: true, Implemented: true, Method: "GET", Path: "/credits/{id}",
+				Params: []Param{
+					{Name: "id", In: "path", Type: "string", Required: true},
 				},
 			},
 			{
