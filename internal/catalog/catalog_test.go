@@ -13,7 +13,7 @@ func TestAllHasIdentityAndClients(t *testing.T) {
 			t.Fatalf("bad tool %q on %s", d.Tool, d.Key)
 		}
 	}
-	for _, want := range []string{"identity", "clients", "calendar", "billing", "settings"} {
+	for _, want := range []string{"identity", "clients", "calendar", "billing", "settings", "reports"} {
 		if !keys[want] {
 			t.Fatalf("missing domain %s", want)
 		}
@@ -122,5 +122,24 @@ func TestImplementedSettingsReads(t *testing.T) {
 	prac, _ := FindAction(set, "list_practitioners")
 	if prac.Path != "/practitioners" || prac.Method != "GET" {
 		t.Fatalf("list_practitioners path/method: %+v", prac)
+	}
+}
+
+func TestImplementedReportsTaxSummary(t *testing.T) {
+	rep, ok := ByKey("reports")
+	if !ok {
+		t.Fatal("missing reports domain")
+	}
+	list, ok := FindAction(rep, "list_available")
+	if !ok || !list.Implemented || !list.ReadOnly || !list.Synthetic {
+		t.Fatalf("list_available binding: %+v ok=%v", list, ok)
+	}
+	tax, ok := FindAction(rep, "tax_summary")
+	if !ok || !tax.Implemented || !tax.ReadOnly || tax.Method != "GET" || tax.Path != "/reports/tax_summary" {
+		t.Fatalf("tax_summary binding: %+v ok=%v", tax, ok)
+	}
+	// Former stub "run" is replaced by the dedicated tax_summary action.
+	if _, ok := FindAction(rep, "run"); ok {
+		t.Fatal("reports.run should not remain after tax_summary vertical")
 	}
 }

@@ -135,6 +135,51 @@ func TestRailsCreditsListFilters(t *testing.T) {
 	}
 }
 
+// Rails contract: Api::V1::Reports::TaxSummariesController#show
+// Source: ReceptionStar app/controllers/api/v1/reports/tax_summaries_controller.rb
+// Docs: docs/_api/22_tax_summary
+
+func TestRailsTaxSummaryQueryParams(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/reports/tax_summary" {
+			t.Fatalf("%s %s", r.Method, r.URL.Path)
+		}
+		q := r.URL.Query()
+		if q.Get("from_date") != "2026-03-01" || q.Get("to_date") != "2026-03-31" {
+			t.Fatalf("dates: %v", q)
+		}
+		if q.Get("include_detail") != "true" {
+			t.Fatalf("include_detail: %v", q)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data": map[string]any{
+				"tax_summary": map[string]any{
+					"from_date":    "2026-03-01",
+					"to_date":      "2026-03-31",
+					"generated_at": "2026-04-01T02:15:00Z",
+					"rows":         []any{},
+					"detail_lines": []any{},
+				},
+			},
+		})
+	}))
+	defer srv.Close()
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "t")}
+	d.Client.HTTPClient = srv.Client()
+	res, err := d.Call(context.Background(), "reports", "tax_summary", map[string]any{
+		"from_date":      "2026-03-01",
+		"to_date":        "2026-03-31",
+		"include_detail": true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := res.Data.(map[string]any)["tax_summary"].(map[string]any)
+	if ts["from_date"] != "2026-03-01" {
+		t.Fatalf("%#v", res.Data)
+	}
+}
+
 // Rails contract: LocationsController#index + PractitionersController#index.
 // Sources: ReceptionStar app/controllers/api/v1/locations_controller.rb
 //          app/controllers/api/v1/practitioners_controller.rb

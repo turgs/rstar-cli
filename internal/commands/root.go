@@ -103,6 +103,7 @@ func init() {
 	rootCmd.AddCommand(calendarCmd)
 	rootCmd.AddCommand(billingCmd)
 	rootCmd.AddCommand(settingsCmd)
+	rootCmd.AddCommand(reportsCmd)
 	rootCmd.AddCommand(commandsCmd)
 	rootCmd.AddCommand(mcpCmd)
 	rootCmd.AddCommand(skillCmd)
@@ -171,16 +172,19 @@ Live /api/v1 slice
   rstar billing unbilled --json
   rstar settings locations --json
   rstar settings practitioners --json
+  rstar reports list --json
+  rstar reports tax-summary --from-date YYYY-MM-DD --to-date YYYY-MM-DD --json
 
 MCP domain gateways (ADR 0001)
   One tool per domain; call { "action", "params" }.
   In-band describe on every tool. Read-only default; --writes to opt in.
-  --domains identity,clients,calendar,billing,settings fails closed on unknown names.
+  --domains identity,clients,calendar,billing,settings,reports fails closed on unknown names.
   Catalog module: internal/catalog (shared spine for hosted MCP).
 
 PHI
   Client show/list is P1 health data. Do not paste into public tickets/logs.
   Invoice show is P2; prefer --fields / view=summary when summarizing.
+  Tax summary is P2 financial totals; detail_lines may include client names.
   Clinical note bodies are not in this slice; when they land they stay gated.
 
 https://receptionstar.com
