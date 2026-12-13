@@ -12,9 +12,11 @@ var (
 	settingsLocPage        int
 	settingsLocPerPage     int
 	settingsLocSearch      string
+	settingsLocFields      string
 	settingsPracPage       int
 	settingsPracPerPage    int
 	settingsPracLocationID string
+	settingsPracFields     string
 )
 
 var settingsCmd = &cobra.Command{
@@ -32,14 +34,17 @@ var settingsLocationsCmd = &cobra.Command{
 			return err
 		}
 		params := map[string]any{}
-		if settingsLocPage > 0 {
+		if cmd.Flags().Changed("page") {
 			params["page"] = strconv.Itoa(settingsLocPage)
 		}
-		if settingsLocPerPage > 0 {
+		if cmd.Flags().Changed("per-page") {
 			params["per_page"] = strconv.Itoa(settingsLocPerPage)
 		}
 		if settingsLocSearch != "" {
 			params["search"] = settingsLocSearch
+		}
+		if settingsLocFields != "" {
+			params["fields"] = settingsLocFields
 		}
 		res, err := d.Call(ctx(), "settings", "list_locations", params)
 		if err != nil {
@@ -61,14 +66,17 @@ var settingsPractitionersCmd = &cobra.Command{
 			return err
 		}
 		params := map[string]any{}
-		if settingsPracPage > 0 {
+		if cmd.Flags().Changed("page") {
 			params["page"] = strconv.Itoa(settingsPracPage)
 		}
-		if settingsPracPerPage > 0 {
+		if cmd.Flags().Changed("per-page") {
 			params["per_page"] = strconv.Itoa(settingsPracPerPage)
 		}
 		if settingsPracLocationID != "" {
 			params["location_id"] = settingsPracLocationID
+		}
+		if settingsPracFields != "" {
+			params["fields"] = settingsPracFields
 		}
 		res, err := d.Call(ctx(), "settings", "list_practitioners", params)
 		if err != nil {
@@ -82,10 +90,12 @@ func init() {
 	settingsLocationsCmd.Flags().IntVar(&settingsLocPage, "page", 0, "Page number")
 	settingsLocationsCmd.Flags().IntVar(&settingsLocPerPage, "per-page", 0, "Page size (max 100)")
 	settingsLocationsCmd.Flags().StringVar(&settingsLocSearch, "search", "", "Name/address search")
+	settingsLocationsCmd.Flags().StringVar(&settingsLocFields, "fields", "", "Comma-separated sparse field list")
 
 	settingsPractitionersCmd.Flags().IntVar(&settingsPracPage, "page", 0, "Page number")
 	settingsPractitionersCmd.Flags().IntVar(&settingsPracPerPage, "per-page", 0, "Page size (max 100)")
 	settingsPractitionersCmd.Flags().StringVar(&settingsPracLocationID, "location-id", "", "Limit to practitioners at this location")
+	settingsPractitionersCmd.Flags().StringVar(&settingsPracFields, "fields", "", "Comma-separated sparse field list")
 
 	settingsCmd.AddCommand(settingsLocationsCmd, settingsPractitionersCmd)
 }

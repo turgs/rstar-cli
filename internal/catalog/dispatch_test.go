@@ -392,7 +392,7 @@ func TestSettingsListLocationsAndPractitioners(t *testing.T) {
 		switch {
 		case r.URL.Path == "/api/v1/locations" && r.Method == http.MethodGet:
 			if r.URL.Query().Get("search") != "main" {
-				t.Fatalf("query %v", r.URL.Query())
+				t.Errorf("query %v", r.URL.Query())
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"data":       map[string]any{"locations": []any{map[string]any{"id": "loc1", "name": "Main"}}},
@@ -400,14 +400,15 @@ func TestSettingsListLocationsAndPractitioners(t *testing.T) {
 			})
 		case r.URL.Path == "/api/v1/practitioners" && r.Method == http.MethodGet:
 			if r.URL.Query().Get("location_id") != "loc1" {
-				t.Fatalf("query %v", r.URL.Query())
+				t.Errorf("query %v", r.URL.Query())
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"data":       map[string]any{"practitioners": []any{map[string]any{"id": "u1", "first_name": "Ann"}}},
 				"pagination": map[string]any{"page": 1, "per_page": 25, "total_count": 1, "total_pages": 1},
 			})
 		default:
-			t.Fatalf("%s %s", r.Method, r.URL.Path)
+			t.Errorf("%s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
 	defer srv.Close()

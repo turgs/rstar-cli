@@ -380,7 +380,7 @@ func (d *Dispatcher) dispatchSettings(ctx context.Context, act Action, params ma
 	switch act.Name {
 	case "list_locations":
 		q := url.Values{}
-		copyQuery(q, params, "page", "per_page", "search")
+		copyQuery(q, params, "page", "per_page", "search", "fields")
 		res, err := d.Client.Get(ctx, "/locations", q)
 		if err != nil {
 			return nil, err
@@ -388,7 +388,7 @@ func (d *Dispatcher) dispatchSettings(ctx context.Context, act Action, params ma
 		return listResult(res, "locations listed"), nil
 	case "list_practitioners":
 		q := url.Values{}
-		copyQuery(q, params, "page", "per_page", "location_id")
+		copyQuery(q, params, "page", "per_page", "location_id", "fields")
 		res, err := d.Client.Get(ctx, "/practitioners", q)
 		if err != nil {
 			return nil, err

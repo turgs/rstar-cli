@@ -259,6 +259,7 @@ func settingsDomain() Domain {
 					{Name: "page", In: "query", Type: "integer"},
 					{Name: "per_page", In: "query", Type: "integer", Description: "Default 25, max 100"},
 					{Name: "search", In: "query", Type: "string", Description: "Name/address search"},
+					{Name: "fields", In: "query", Type: "string", Description: "Sparse field list"},
 				},
 			},
 			{
@@ -268,6 +269,7 @@ func settingsDomain() Domain {
 					{Name: "page", In: "query", Type: "integer"},
 					{Name: "per_page", In: "query", Type: "integer", Description: "Default 25, max 100"},
 					{Name: "location_id", In: "query", Type: "string", Description: "Limit to practitioners at this location"},
+					{Name: "fields", In: "query", Type: "string", Description: "Sparse field list"},
 				},
 			},
 		},
