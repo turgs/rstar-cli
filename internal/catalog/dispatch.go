@@ -73,7 +73,7 @@ func (d *Dispatcher) Call(ctx context.Context, domainKey, action string, params 
 		return nil, output.NewError(output.CodeNotImpl,
 			fmt.Sprintf("%s.%s is not implemented in this CLI build yet", dom.Key, act.Name),
 			output.ExitAPI).
-			WithHint("Implemented domains: identity, clients, calendar (reads), billing (reads), settings (location/practitioner reads). See catalog and ADR 0001.")
+			WithHint("Implemented domains: identity, clients, calendar (reads), billing (reads), settings (location/practitioner reads), reports (tax summary). See catalog and ADR 0001.")
 	}
 
 	switch dom.Key {
@@ -87,6 +87,8 @@ func (d *Dispatcher) Call(ctx context.Context, domainKey, action string, params 
 		return d.dispatchBilling(ctx, act, params)
 	case "settings":
 		return d.dispatchSettings(ctx, act, params)
+	case "reports":
+		return d.dispatchReports(ctx, act, params)
 	default:
 		return nil, output.NewError(output.CodeNotImpl, "domain not wired", output.ExitAPI)
 	}
@@ -396,6 +398,62 @@ func (d *Dispatcher) dispatchSettings(ctx context.Context, act Action, params ma
 		return listResult(res, "practitioners listed"), nil
 	default:
 		return nil, output.NewError(output.CodeUnknownAction, act.Name, output.ExitUsage)
+	}
+}
+
+func (d *Dispatcher) dispatchReports(ctx context.Context, act Action, params map[string]any) (*Result, error) {
+	switch act.Name {
+	case "list_available":
+		// Synthetic: no Rails list endpoint — expose what this gateway implements.
+		reports := []map[string]any{
+			{
+				"id":       "tax_summary",
+				"action":   "tax_summary",
+				"summary":  "Period tax totals by rate (Reports > Tax summary)",
+				"path":     "/reports/tax_summary",
+				"method":   "GET",
+				"readonly": true,
+				"params":   []string{"from_date", "to_date", "include_detail"},
+			},
+		}
+		return &Result{
+			Data:    map[string]any{"reports": reports},
+			Summary: "available reports",
+		}, nil
+	case "tax_summary":
+		q := url.Values{}
+		copyQuery(q, params, "from_date", "to_date")
+		// Rails include_detail is boolean; only send when truthy (default omits detail).
+		if truthyParam(params, "include_detail") {
+			q.Set("include_detail", "true")
+		}
+		res, err := d.Client.Get(ctx, "/reports/tax_summary", q)
+		if err != nil {
+			return nil, err
+		}
+		return &Result{Data: res.Data(), Summary: "tax summary", Meta: metaFrom(res)}, nil
+	default:
+		return nil, output.NewError(output.CodeUnknownAction, act.Name, output.ExitUsage)
+	}
+}
+
+// truthyParam is true for bool true and common string/number truthy forms from MCP/CLI.
+func truthyParam(params map[string]any, key string) bool {
+	v, ok := params[key]
+	if !ok || v == nil {
+		return false
+	}
+	switch t := v.(type) {
+	case bool:
+		return t
+	case string:
+		s := strings.TrimSpace(strings.ToLower(t))
+		return s == "true" || s == "1" || s == "yes"
+	case int, int32, int64, float32, float64:
+		return fmt.Sprint(t) != "0"
+	default:
+		s := strings.TrimSpace(strings.ToLower(fmt.Sprint(t)))
+		return s == "true" || s == "1" || s == "yes"
 	}
 }
 

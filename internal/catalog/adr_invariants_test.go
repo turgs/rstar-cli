@@ -64,7 +64,8 @@ func TestADR_DescribeIsSyntheticNotAnActionRow(t *testing.T) {
 func TestADR_ImplementedActionsHaveHTTPContract(t *testing.T) {
 	// Local/synthetic implemented actions may omit Method/Path (identity.practices).
 	localOK := map[string]bool{
-		"identity.practices": true,
+		"identity.practices":     true,
+		"reports.list_available": true,
 	}
 	for _, d := range All() {
 		for _, a := range d.Actions {
@@ -178,7 +179,8 @@ func TestADR_VerticalSliceIdentityClientsImplemented(t *testing.T) {
 	// Ticket turgs/rstar-issues#479: identity + clients thin slice is live.
 	// Ticket turgs/rstar-issues#505: calendar + billing reads join that set.
 	// Ticket turgs/rstar-issues#611: settings location/practitioner reads join that set.
-	for _, key := range []string{"identity", "clients", "calendar", "billing", "settings"} {
+	// Ticket turgs/rstar-issues#613: reports tax summary joins that set.
+	for _, key := range []string{"identity", "clients", "calendar", "billing", "settings", "reports"} {
 		d, ok := ByKey(key)
 		if !ok {
 			t.Fatalf("missing domain %s", key)

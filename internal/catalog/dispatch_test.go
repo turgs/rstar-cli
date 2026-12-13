@@ -435,3 +435,84 @@ func TestSettingsListLocationsAndPractitioners(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 }
+
+func TestReportsListAvailableAndTaxSummary(t *testing.T) {
+	var gotQuery string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/reports/tax_summary" {
+			t.Fatalf("%s %s", r.Method, r.URL.Path)
+		}
+		gotQuery = r.URL.RawQuery
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data": map[string]any{
+				"tax_summary": map[string]any{
+					"from_date": "2026-01-01",
+					"to_date":   "2026-01-31",
+					"rows":      []any{map[string]any{"label": "GST", "tax_invoiced": 10.0}},
+				},
+			},
+			"rate_limit": map[string]any{"limit": 120, "remaining": 119},
+		})
+	}))
+	defer srv.Close()
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "t")}
+	d.Client.HTTPClient = srv.Client()
+
+	res, err := d.Call(context.Background(), "reports", "list_available", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary != "available reports" {
+		t.Fatalf("%+v", res)
+	}
+	reps := res.Data.(map[string]any)["reports"].([]map[string]any)
+	if len(reps) != 1 || reps[0]["id"] != "tax_summary" {
+		t.Fatalf("%#v", res.Data)
+	}
+
+	res, err = d.Call(context.Background(), "reports", "tax_summary", map[string]any{
+		"from_date":      "2026-01-01",
+		"to_date":        "2026-01-31",
+		"include_detail": true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary != "tax summary" {
+		t.Fatalf("%+v", res)
+	}
+	if !strings.Contains(gotQuery, "from_date=2026-01-01") ||
+		!strings.Contains(gotQuery, "to_date=2026-01-31") ||
+		!strings.Contains(gotQuery, "include_detail=true") {
+		t.Fatalf("query %q", gotQuery)
+	}
+	summary := res.Data.(map[string]any)["tax_summary"].(map[string]any)
+	if summary["from_date"] != "2026-01-01" {
+		t.Fatalf("%#v", res.Data)
+	}
+	if res.Meta == nil || res.Meta["rate_limit"] == nil {
+		t.Fatalf("meta %#v", res.Meta)
+	}
+}
+
+func TestReportsTaxSummaryOmitDetailWhenFalse(t *testing.T) {
+	var gotQuery string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotQuery = r.URL.RawQuery
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data": map[string]any{"tax_summary": map[string]any{"rows": []any{}}},
+		})
+	}))
+	defer srv.Close()
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "t")}
+	d.Client.HTTPClient = srv.Client()
+	_, err := d.Call(context.Background(), "reports", "tax_summary", map[string]any{
+		"include_detail": false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(gotQuery, "include_detail") {
+		t.Fatalf("false include_detail must be omitted: %q", gotQuery)
+	}
+}

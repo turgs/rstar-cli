@@ -51,9 +51,9 @@ type Domain struct {
 	Actions []Action `json:"actions"`
 }
 
-// All returns the v1 catalog. Identity, clients, calendar/billing reads, and
-// settings location/practitioner reads are implemented; remaining ADR domains
-// stay discoverable via describe.
+// All returns the v1 catalog. Identity, clients, calendar/billing reads,
+// settings location/practitioner reads, and reports tax summary are implemented;
+// remaining ADR domains stay discoverable via describe.
 func All() []Domain {
 	return []Domain{
 		identityDomain(),
@@ -61,6 +61,7 @@ func All() []Domain {
 		calendarDomain(),
 		billingDomain(),
 		settingsDomain(),
+		reportsDomain(),
 		// Roadmap domains (ADR 0001) — describe works; actions not implemented yet.
 		roadmapDomain("clinical", "rstar_clinical", "ReceptionStar Clinical",
 			"Case note and client file metadata. Bodies gated (PHI).",
@@ -84,12 +85,6 @@ func All() []Domain {
 			[]Action{
 				{Name: "list", Summary: "List webhooks", ReadOnly: true},
 				{Name: "show", Summary: "Show a webhook", ReadOnly: true},
-			}),
-		roadmapDomain("reports", "rstar_reports", "ReceptionStar Reports",
-			"Bounded report runs.",
-			[]Action{
-				{Name: "list_available", Summary: "List available reports", ReadOnly: true},
-				{Name: "run", Summary: "Run a bounded report", ReadOnly: true},
 			}),
 	}
 }
@@ -270,6 +265,32 @@ func settingsDomain() Domain {
 					{Name: "per_page", In: "query", Type: "integer", Description: "Default 25, max 100"},
 					{Name: "location_id", In: "query", Type: "string", Description: "Limit to practitioners at this location"},
 					{Name: "fields", In: "query", Type: "string", Description: "Sparse field list"},
+				},
+			},
+		},
+	}
+}
+
+func reportsDomain() Domain {
+	return Domain{
+		Key:   "reports",
+		Tool:  "rstar_reports",
+		Title: "ReceptionStar Reports",
+		Blurb: "Bounded report reads. Tax summary is the first vertical; bulk export dumps stay out of scope.",
+		Actions: []Action{
+			{
+				// Local catalog of reports this gateway can run (no list endpoint on Rails).
+				Name: "list_available", Summary: "List available reports in this catalog",
+				ReadOnly: true, Implemented: true, Synthetic: true,
+			},
+			{
+				// Rails: Api::V1::Reports::TaxSummariesController#show
+				Name: "tax_summary", Summary: "Period tax totals by rate (Reports > Tax summary)",
+				ReadOnly: true, Implemented: true, Method: "GET", Path: "/reports/tax_summary",
+				Params: []Param{
+					{Name: "from_date", In: "query", Type: "string", Description: "YYYY-MM-DD; default start of current month (practice TZ)"},
+					{Name: "to_date", In: "query", Type: "string", Description: "YYYY-MM-DD; default today (practice TZ)"},
+					{Name: "include_detail", In: "query", Type: "boolean", Description: "true adds per-line detail_lines"},
 				},
 			},
 		},
