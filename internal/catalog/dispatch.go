@@ -271,6 +271,31 @@ func (d *Dispatcher) dispatchClients(ctx context.Context, act Action, params map
 			return nil, err
 		}
 		return &Result{Data: res.Data(), Summary: "significant date " + id, Meta: metaFrom(res)}, nil
+	case "list_session_counters":
+		// Rails: GET /clients/:client_id/session_counters — open first, then recent closed; no pagination.
+		clientID, err := requireClientID(params)
+		if err != nil {
+			return nil, err
+		}
+		res, err := d.Client.Get(ctx, "/clients/"+url.PathEscape(clientID)+"/session_counters", nil)
+		if err != nil {
+			return nil, err
+		}
+		return listResult(res, "session counters listed"), nil
+	case "show_session_counter":
+		clientID, err := requireClientID(params)
+		if err != nil {
+			return nil, err
+		}
+		id, err := requireID(params)
+		if err != nil {
+			return nil, err
+		}
+		res, err := d.Client.Get(ctx, "/clients/"+url.PathEscape(clientID)+"/session_counters/"+url.PathEscape(id), nil)
+		if err != nil {
+			return nil, err
+		}
+		return &Result{Data: res.Data(), Summary: "session counter " + id, Meta: metaFrom(res)}, nil
 	default:
 		return nil, output.NewError(output.CodeUnknownAction, act.Name, output.ExitUsage)
 	}

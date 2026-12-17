@@ -17,7 +17,7 @@ This release includes:
 - Auth profiles (practice base URL + staff personal access token)
 - JSON envelope for agents (`--json`)
 - `doctor`, `commands --json`, `help --agent`
-- Identity + clients (including significant-date **reads**) + calendar/billing **reads** + settings location/practitioner **reads** + reports tax summary against live `/api/v1`
+- Identity + clients (significant-date and session-counter **reads**) + calendar/billing **reads** + settings location/practitioner **reads** + reports tax summary against live `/api/v1`
 - Agent skill (`rstar skill install`)
 - `rstar mcp` stdio server (domain gateways, read-only by default)
 - Release binaries, install script, and explicit `rstar upgrade`

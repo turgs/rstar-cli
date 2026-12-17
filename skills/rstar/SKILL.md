@@ -2,7 +2,7 @@
 name: rstar
 description: |
   Interact with ReceptionStar via the rstar CLI and stdio MCP. Use for practice
-  identity, clients (including significant dates), calendar (appointments),
+  identity, clients (including significant dates and session counters), calendar (appointments),
   billing (invoices/unbilled), settings (locations and practitioners), reports
   (tax summary), and (as the catalog grows) clinical metadata, intake, search,
   and webhooks.
@@ -44,6 +44,8 @@ Need ReceptionStar data or action?
 ├── One client? → rstar clients show ID --json
 ├── Client significant dates? → rstar clients significant-dates CLIENT_ID --json
 ├── One significant date? → rstar clients significant-date CLIENT_ID DATE_ID --json
+├── Session counters for a client? → rstar clients session-counters CLIENT_ID --json
+├── One session counter? → rstar clients session-counter CLIENT_ID COUNTER_ID --json
 ├── Appointments? → rstar calendar list --from-date YYYY-MM-DD --json
 ├── One appointment? → rstar calendar show ID --json
 ├── Appointment types? → rstar calendar types --json

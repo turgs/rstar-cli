@@ -17,7 +17,7 @@ var (
 
 var clientsCmd = &cobra.Command{
 	Use:   "clients",
-	Short: "Client records (P1 PHI - handle carefully)",
+	Short: "Client records and session counters (P1 PHI - handle carefully)",
 }
 
 var clientsListCmd = &cobra.Command{
@@ -116,11 +116,61 @@ var clientsSignificantDateShowCmd = &cobra.Command{
 	},
 }
 
+var clientsSessionCountersListCmd = &cobra.Command{
+	Use:   "session-counters CLIENT_ID",
+	Short: "List session counters for a client",
+	Args:  cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		d, _, err := dispatcher(false)
+		if err != nil {
+			return err
+		}
+		res, err := d.Call(ctx(), "clients", "list_session_counters", map[string]any{
+			"client_id": args[0],
+		})
+		if err != nil {
+			return err
+		}
+		return printResult(res, output.Breadcrumb{
+			Label:   "show",
+			Command: "rstar clients session-counter CLIENT_ID COUNTER_ID --json",
+			Hint:    "Replace CLIENT_ID and COUNTER_ID with ids from the list",
+		})
+	},
+}
+
+var clientsSessionCounterShowCmd = &cobra.Command{
+	Use:   "session-counter CLIENT_ID COUNTER_ID",
+	Short: "Show one session counter (includes recent_draws)",
+	Args:  cobra.ExactArgs(2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		d, _, err := dispatcher(false)
+		if err != nil {
+			return err
+		}
+		res, err := d.Call(ctx(), "clients", "show_session_counter", map[string]any{
+			"client_id": args[0],
+			"id":        args[1],
+		})
+		if err != nil {
+			return err
+		}
+		return printResult(res)
+	},
+}
+
 func init() {
 	clientsListCmd.Flags().IntVar(&clientsPage, "page", 0, "Page number")
 	clientsListCmd.Flags().IntVar(&clientsPerPage, "per-page", 0, "Page size (max 100)")
 	clientsListCmd.Flags().StringVar(&clientsSearch, "search", "", "Search name/email")
 	clientsListCmd.Flags().StringVar(&clientsFields, "fields", "", "Sparse fields")
 	clientsShowCmd.Flags().StringVar(&clientsFields, "fields", "", "Sparse fields")
-	clientsCmd.AddCommand(clientsListCmd, clientsShowCmd, clientsSignificantDatesListCmd, clientsSignificantDateShowCmd)
+	clientsCmd.AddCommand(
+		clientsListCmd,
+		clientsShowCmd,
+		clientsSignificantDatesListCmd,
+		clientsSignificantDateShowCmd,
+		clientsSessionCountersListCmd,
+		clientsSessionCounterShowCmd,
+	)
 }
