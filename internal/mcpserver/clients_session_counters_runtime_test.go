@@ -12,12 +12,18 @@ import (
 
 	"github.com/turgs/rstar-cli/internal/apiclient"
 	"github.com/turgs/rstar-cli/internal/catalog"
+	"github.com/turgs/rstar-cli/internal/output"
 )
 
 // Runtime proof for turgs/rstar-issues#808: stdio MCP → clients session counter reads.
 
 func TestMCPClientsSessionCounterReads(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("unexpected method %s", r.Method)
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
 		switch r.URL.Path {
 		case "/api/v1/clients/cli1/session_counters":
 			_ = json.NewEncoder(w).Encode(map[string]any{
@@ -35,7 +41,8 @@ func TestMCPClientsSessionCounterReads(t *testing.T) {
 				},
 			})
 		default:
-			t.Fatalf("unexpected path %s", r.URL.Path)
+			t.Errorf("unexpected path %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
 	defer srv.Close()
@@ -88,5 +95,43 @@ func TestMCPClientsSessionCounterReads(t *testing.T) {
 	text = res.Content[0].(*mcp.TextContent).Text
 	if !strings.Contains(text, "recent_draws") || !strings.Contains(text, "e1") {
 		t.Fatalf("show payload %s", text)
+	}
+}
+
+func TestMCPClientsSessionCounterRejectedToken(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/clients/cli1/session_counters/sc1" ||
+			r.Header.Get("Authorization") != "Bearer rejected-token" {
+			t.Errorf("unexpected session counter request: %s %s", r.Method, r.URL)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		http.Error(w, `{"errors":[{"field":"base","message":"Invalid API key"}]}`, http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+
+	client := apiclient.New(srv.URL, "rejected-token")
+	client.HTTPClient = srv.Client()
+	s, err := New(client, catalog.ProfileInfo{}, Config{ReadOnly: true, Domains: []string{"clients"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dom := s.Domains()[0]
+	res, err := s.handleTool(context.Background(), nil, dom, &mcp.CallToolRequest{
+		Params: &mcp.CallToolParamsRaw{
+			Name:      dom.Tool,
+			Arguments: []byte(`{"action":"show_session_counter","params":{"client_id":"cli1","id":"sc1"}}`),
+		},
+	})
+	if err != nil || res == nil || !res.IsError {
+		t.Fatalf("expected MCP tool error, err=%v res=%+v", err, res)
+	}
+	var env output.Envelope
+	if err := json.Unmarshal([]byte(res.Content[0].(*mcp.TextContent).Text), &env); err != nil {
+		t.Fatal(err)
+	}
+	if env.OK || env.Data != nil || env.Error == nil ||
+		env.Error.Code != output.CodeAuth || env.Error.HTTPStatus != http.StatusUnauthorized {
+		t.Fatalf("expected unauthorized envelope without data, got %+v", env)
 	}
 }

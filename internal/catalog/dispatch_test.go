@@ -230,7 +230,8 @@ func TestClientsListAndShowSessionCounters(t *testing.T) {
 				},
 			})
 		default:
-			t.Fatalf("%s %s", r.Method, r.URL.Path)
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
 	defer srv.Close()

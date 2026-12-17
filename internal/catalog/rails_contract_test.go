@@ -260,15 +260,17 @@ func TestCatalogClientsIncludesDestroy(t *testing.T) {
 }
 
 // Sources: ReceptionStar docs/_api/21_session_counters/session-counters.md
-//          app/controllers/clients/session_counters_controller.rb
-//          config/routes/tenanted_api_routes.rb (nested under clients)
+//
+//	app/controllers/clients/session_counters_controller.rb
+//	config/routes/tenanted_api_routes.rb (nested under clients)
 func TestDispatchSessionCountersMatchRails(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/clients/01JCLI/session_counters":
-			// List has no pagination query params on Rails index.
 			if r.URL.RawQuery != "" {
-				t.Fatalf("unexpected query %q", r.URL.RawQuery)
+				t.Errorf("unexpected query %q", r.URL.RawQuery)
+				w.WriteHeader(http.StatusBadRequest)
+				return
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"data": map[string]any{
@@ -296,7 +298,8 @@ func TestDispatchSessionCountersMatchRails(t *testing.T) {
 				"rate_limit": map[string]any{"limit": 120, "remaining": 118, "reset": 60},
 			})
 		default:
-			t.Fatalf("%s %s", r.Method, r.URL.Path)
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
 	defer srv.Close()
