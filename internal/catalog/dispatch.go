@@ -247,6 +247,30 @@ func (d *Dispatcher) dispatchClients(ctx context.Context, act Action, params map
 		}
 		// 204 No Content — empty body.
 		return &Result{Data: map[string]any{"deleted": true, "id": id}, Summary: "client deleted", Meta: metaFrom(res)}, nil
+	case "list_significant_dates":
+		clientID, err := requireClientID(params)
+		if err != nil {
+			return nil, err
+		}
+		res, err := d.Client.Get(ctx, "/clients/"+url.PathEscape(clientID)+"/significant_dates", nil)
+		if err != nil {
+			return nil, err
+		}
+		return listResult(res, "significant dates listed"), nil
+	case "show_significant_date":
+		clientID, err := requireClientID(params)
+		if err != nil {
+			return nil, err
+		}
+		id, err := requireID(params)
+		if err != nil {
+			return nil, err
+		}
+		res, err := d.Client.Get(ctx, "/clients/"+url.PathEscape(clientID)+"/significant_dates/"+url.PathEscape(id), nil)
+		if err != nil {
+			return nil, err
+		}
+		return &Result{Data: res.Data(), Summary: "significant date " + id, Meta: metaFrom(res)}, nil
 	default:
 		return nil, output.NewError(output.CodeUnknownAction, act.Name, output.ExitUsage)
 	}
@@ -476,6 +500,14 @@ func requireID(params map[string]any) (string, error) {
 	id, _ := stringParam(params, "id")
 	if id == "" {
 		return "", output.ErrUsage("params.id is required")
+	}
+	return id, nil
+}
+
+func requireClientID(params map[string]any) (string, error) {
+	id, _ := stringParam(params, "client_id")
+	if id == "" {
+		return "", output.ErrUsage("params.client_id is required")
 	}
 	return id, nil
 }
