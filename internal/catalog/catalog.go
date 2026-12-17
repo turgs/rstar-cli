@@ -302,7 +302,7 @@ func clientsDomain() Domain {
 		Key:   "clients",
 		Tool:  "rstar_clients",
 		Title: "ReceptionStar Clients",
-		Blurb: "Client records (P1 PHI: treat carefully; never echo into public logs).",
+		Blurb: "Client records and nested session counters (P1 PHI: treat carefully; never echo into public logs).",
 		Actions: []Action{
 			{
 				Name: "list", Summary: "List clients (paginated; excludes archived)",
@@ -380,6 +380,24 @@ func clientsDomain() Domain {
 				Name: "destroy", Summary: "Permanently delete an archived client",
 				ReadOnly: false, Implemented: true, Method: "DELETE", Path: "/clients/{id}", Destructive: true,
 				Params: []Param{{Name: "id", In: "path", Type: "string", Required: true}},
+			},
+			{
+				// Nested under client: practice-recorded sessions/hours packs (Better Access, prepaid, etc.).
+				// Rails: Clients::SessionCountersController#index — no pagination query params.
+				Name: "list_session_counters", Summary: "List session counters for a client",
+				ReadOnly: true, Implemented: true, Method: "GET", Path: "/clients/{client_id}/session_counters",
+				Params: []Param{
+					{Name: "client_id", In: "path", Type: "string", Required: true, Description: "Parent client id"},
+				},
+			},
+			{
+				// Show includes recent_draws (appointment draws); list omits them.
+				Name: "show_session_counter", Summary: "Show one session counter (includes recent_draws)",
+				ReadOnly: true, Implemented: true, Method: "GET", Path: "/clients/{client_id}/session_counters/{id}",
+				Params: []Param{
+					{Name: "client_id", In: "path", Type: "string", Required: true, Description: "Parent client id"},
+					{Name: "id", In: "path", Type: "string", Required: true, Description: "Session counter id"},
+				},
 			},
 		},
 	}
