@@ -258,3 +258,83 @@ func TestCatalogClientsIncludesDestroy(t *testing.T) {
 		t.Fatalf("%+v ok=%v", a, ok)
 	}
 }
+
+// Sources: ReceptionStar docs/_api/21_session_counters/session-counters.md
+//          app/controllers/clients/session_counters_controller.rb
+//          config/routes/tenanted_api_routes.rb (nested under clients)
+func TestDispatchSessionCountersMatchRails(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/clients/01JCLI/session_counters":
+			// List has no pagination query params on Rails index.
+			if r.URL.RawQuery != "" {
+				t.Fatalf("unexpected query %q", r.URL.RawQuery)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"session_counters": []any{
+						map[string]any{
+							"id": "01JSC1", "label": "Better Access 2026", "unit": "sessions",
+							"allocated": "10.0", "used": "3.0", "remaining": "7.0",
+							"remaining_summary": "7 of 10 sessions left", "status": "ok",
+							"client_id": "01JCLI",
+						},
+					},
+				},
+				"rate_limit": map[string]any{"limit": 120, "remaining": 119, "reset": 60},
+			})
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/clients/01JCLI/session_counters/01JSC1":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"session_counter": map[string]any{
+						"id": "01JSC1", "label": "Better Access 2026", "client_id": "01JCLI",
+						"recent_draws": []any{
+							map[string]any{"engagement_id": "01JE1", "quantity": "1.0", "quantity_summary": "1 session"},
+						},
+					},
+				},
+				"rate_limit": map[string]any{"limit": 120, "remaining": 118, "reset": 60},
+			})
+		default:
+			t.Fatalf("%s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "tok")}
+	d.Client.HTTPClient = srv.Client()
+
+	res, err := d.Call(context.Background(), "clients", "list_session_counters", map[string]any{
+		"client_id": "01JCLI",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := res.Data.(map[string]any)
+	list, ok := data["session_counters"].([]any)
+	if !ok || len(list) != 1 {
+		t.Fatalf("list data %#v", data)
+	}
+	row := list[0].(map[string]any)
+	if row["id"] != "01JSC1" || row["remaining_summary"] != "7 of 10 sessions left" {
+		t.Fatalf("row %#v", row)
+	}
+	if _, hasDraws := row["recent_draws"]; hasDraws {
+		t.Fatal("list payload should not include recent_draws")
+	}
+
+	res, err = d.Call(context.Background(), "clients", "show_session_counter", map[string]any{
+		"client_id": "01JCLI", "id": "01JSC1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc := res.Data.(map[string]any)["session_counter"].(map[string]any)
+	if sc["id"] != "01JSC1" {
+		t.Fatalf("%#v", sc)
+	}
+	draws, ok := sc["recent_draws"].([]any)
+	if !ok || len(draws) != 1 {
+		t.Fatalf("recent_draws %#v", sc["recent_draws"])
+	}
+}

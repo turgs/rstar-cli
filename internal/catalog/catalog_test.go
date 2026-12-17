@@ -70,6 +70,26 @@ func TestImplementedClientsActions(t *testing.T) {
 	}
 }
 
+func TestImplementedClientsSessionCounterReads(t *testing.T) {
+	d, _ := ByKey("clients")
+	list, ok := FindAction(d, "list_session_counters")
+	if !ok || !list.Implemented || !list.ReadOnly || list.Method != "GET" ||
+		list.Path != "/clients/{client_id}/session_counters" {
+		t.Fatalf("list_session_counters binding: %+v ok=%v", list, ok)
+	}
+	show, ok := FindAction(d, "show_session_counter")
+	if !ok || !show.Implemented || !show.ReadOnly || show.Method != "GET" ||
+		show.Path != "/clients/{client_id}/session_counters/{id}" {
+		t.Fatalf("show_session_counter binding: %+v ok=%v", show, ok)
+	}
+	// Writes stay out of this slice (board turgs/rstar-issues#808).
+	for _, name := range []string{"create_session_counter", "update_session_counter", "destroy_session_counter"} {
+		if _, ok := FindAction(d, name); ok {
+			t.Fatalf("%s should not be catalogued yet", name)
+		}
+	}
+}
+
 func TestImplementedCalendarBillingReads(t *testing.T) {
 	cal, _ := ByKey("calendar")
 	for _, name := range []string{"list", "show", "list_appointment_types"} {

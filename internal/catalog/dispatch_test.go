@@ -186,6 +186,106 @@ func TestBillingShowPathInjectionRejected(t *testing.T) {
 	}
 }
 
+func TestSessionCounterPathInjectionRejected(t *testing.T) {
+	d := &Dispatcher{Client: apiclient.New("https://example.com", "t")}
+	for _, id := range []string{"a/b", "../admin", "a%2Fb"} {
+		_, err := d.Call(context.Background(), "clients", "list_session_counters", map[string]any{"client_id": id})
+		if err == nil {
+			t.Fatalf("list client_id %q: expected reject", id)
+		}
+		if output.AsCLIError(err).Body.Code != output.CodeUsage {
+			t.Fatalf("list client_id %q: got %v", id, err)
+		}
+		_, err = d.Call(context.Background(), "clients", "show_session_counter", map[string]any{
+			"client_id": "ok", "id": id,
+		})
+		if err == nil {
+			t.Fatalf("show id %q: expected reject", id)
+		}
+		if output.AsCLIError(err).Body.Code != output.CodeUsage {
+			t.Fatalf("show id %q: got %v", id, err)
+		}
+	}
+}
+
+func TestClientsListAndShowSessionCounters(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/v1/clients/cli1/session_counters" && r.Method == http.MethodGet:
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"session_counters": []any{
+						map[string]any{"id": "sc1", "label": "Better Access 2026", "remaining": "7.0"},
+					},
+				},
+				"rate_limit": map[string]any{"limit": 120, "remaining": 119, "reset": 60},
+			})
+		case r.URL.Path == "/api/v1/clients/cli1/session_counters/sc1" && r.Method == http.MethodGet:
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"session_counter": map[string]any{
+						"id": "sc1", "label": "Better Access 2026",
+						"recent_draws": []any{map[string]any{"engagement_id": "e1", "quantity": "1.0"}},
+					},
+				},
+			})
+		default:
+			t.Fatalf("%s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "t")}
+	d.Client.HTTPClient = srv.Client()
+
+	res, err := d.Call(context.Background(), "clients", "list_session_counters", map[string]any{"client_id": "cli1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary != "session counters listed" {
+		t.Fatalf("%+v", res)
+	}
+	data := res.Data.(map[string]any)
+	if _, ok := data["session_counters"]; !ok {
+		t.Fatalf("want session_counters key, got %#v", data)
+	}
+	if res.Meta["rate_limit"] == nil {
+		t.Fatalf("meta rate_limit missing: %#v", res.Meta)
+	}
+
+	res, err = d.Call(context.Background(), "clients", "show_session_counter", map[string]any{
+		"client_id": "cli1", "id": "sc1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary != "session counter sc1" {
+		t.Fatalf("%+v", res)
+	}
+	sc := res.Data.(map[string]any)["session_counter"].(map[string]any)
+	if sc["id"] != "sc1" {
+		t.Fatalf("%#v", sc)
+	}
+	if _, ok := sc["recent_draws"]; !ok {
+		t.Fatalf("show should include recent_draws: %#v", sc)
+	}
+}
+
+func TestClientsSessionCountersRequireClientID(t *testing.T) {
+	d := &Dispatcher{Client: apiclient.New("https://example.com", "t")}
+	_, err := d.Call(context.Background(), "clients", "list_session_counters", nil)
+	if output.AsCLIError(err).Body.Code != output.CodeUsage {
+		t.Fatalf("list: %v", err)
+	}
+	_, err = d.Call(context.Background(), "clients", "show_session_counter", map[string]any{"id": "sc1"})
+	if output.AsCLIError(err).Body.Code != output.CodeUsage {
+		t.Fatalf("show missing client_id: %v", err)
+	}
+	_, err = d.Call(context.Background(), "clients", "show_session_counter", map[string]any{"client_id": "cli1"})
+	if output.AsCLIError(err).Body.Code != output.CodeUsage {
+		t.Fatalf("show missing id: %v", err)
+	}
+}
+
 func TestCalendarListRejectsUnknownQueryPollution(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
