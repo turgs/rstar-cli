@@ -382,6 +382,22 @@ func clientsDomain() Domain {
 				Params: []Param{{Name: "id", In: "path", Type: "string", Required: true}},
 			},
 			{
+				// Nested under client; no practice-wide list API (Reports > Significant Dates is web-only).
+				Name: "list_significant_dates", Summary: "List significant dates for a client",
+				ReadOnly: true, Implemented: true, Method: "GET", Path: "/clients/{client_id}/significant_dates",
+				Params: []Param{
+					{Name: "client_id", In: "path", Type: "string", Required: true},
+				},
+			},
+			{
+				Name: "show_significant_date", Summary: "Show one significant date for a client",
+				ReadOnly: true, Implemented: true, Method: "GET", Path: "/clients/{client_id}/significant_dates/{id}",
+				Params: []Param{
+					{Name: "client_id", In: "path", Type: "string", Required: true},
+					{Name: "id", In: "path", Type: "string", Required: true},
+				},
+			},
+			{
 				// Nested under client: practice-recorded sessions/hours packs (Better Access, prepaid, etc.).
 				// Rails: Clients::SessionCountersController#index — no pagination query params.
 				Name: "list_session_counters", Summary: "List session counters for a client",

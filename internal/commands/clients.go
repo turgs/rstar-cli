@@ -73,6 +73,49 @@ var clientsShowCmd = &cobra.Command{
 	},
 }
 
+var clientsSignificantDatesListCmd = &cobra.Command{
+	Use:   "significant-dates CLIENT_ID",
+	Short: "List significant dates for a client",
+	Args:  cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		d, _, err := dispatcher(false)
+		if err != nil {
+			return err
+		}
+		res, err := d.Call(ctx(), "clients", "list_significant_dates", map[string]any{
+			"client_id": args[0],
+		})
+		if err != nil {
+			return err
+		}
+		return printResult(res, output.Breadcrumb{
+			Label:   "show",
+			Command: "rstar clients significant-date CLIENT_ID DATE_ID --json",
+			Hint:    "Replace CLIENT_ID and DATE_ID",
+		})
+	},
+}
+
+var clientsSignificantDateShowCmd = &cobra.Command{
+	Use:   "significant-date CLIENT_ID DATE_ID",
+	Short: "Show one significant date for a client",
+	Args:  cobra.ExactArgs(2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		d, _, err := dispatcher(false)
+		if err != nil {
+			return err
+		}
+		res, err := d.Call(ctx(), "clients", "show_significant_date", map[string]any{
+			"client_id": args[0],
+			"id":        args[1],
+		})
+		if err != nil {
+			return err
+		}
+		return printResult(res)
+	},
+}
+
 var clientsSessionCountersListCmd = &cobra.Command{
 	Use:   "session-counters CLIENT_ID",
 	Short: "List session counters for a client",
@@ -122,5 +165,12 @@ func init() {
 	clientsListCmd.Flags().StringVar(&clientsSearch, "search", "", "Search name/email")
 	clientsListCmd.Flags().StringVar(&clientsFields, "fields", "", "Sparse fields")
 	clientsShowCmd.Flags().StringVar(&clientsFields, "fields", "", "Sparse fields")
-	clientsCmd.AddCommand(clientsListCmd, clientsShowCmd, clientsSessionCountersListCmd, clientsSessionCounterShowCmd)
+	clientsCmd.AddCommand(
+		clientsListCmd,
+		clientsShowCmd,
+		clientsSignificantDatesListCmd,
+		clientsSignificantDateShowCmd,
+		clientsSessionCountersListCmd,
+		clientsSessionCounterShowCmd,
+	)
 }

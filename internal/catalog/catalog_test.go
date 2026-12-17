@@ -70,6 +70,30 @@ func TestImplementedClientsActions(t *testing.T) {
 	}
 }
 
+func TestImplementedClientsSignificantDateReads(t *testing.T) {
+	d, _ := ByKey("clients")
+	list, ok := FindAction(d, "list_significant_dates")
+	if !ok || !list.Implemented || !list.ReadOnly || list.Method != "GET" ||
+		list.Path != "/clients/{client_id}/significant_dates" {
+		t.Fatalf("list_significant_dates binding: %+v ok=%v", list, ok)
+	}
+	show, ok := FindAction(d, "show_significant_date")
+	if !ok || !show.Implemented || !show.ReadOnly || show.Method != "GET" ||
+		show.Path != "/clients/{client_id}/significant_dates/{id}" {
+		t.Fatalf("show_significant_date binding: %+v ok=%v", show, ok)
+	}
+	hasClientID := false
+	for _, p := range list.Params {
+		if p.Name == "client_id" && p.Required && p.In == "path" {
+			hasClientID = true
+			break
+		}
+	}
+	if !hasClientID {
+		t.Fatal("list_significant_dates needs required path client_id")
+	}
+}
+
 func TestImplementedClientsSessionCounterReads(t *testing.T) {
 	d, _ := ByKey("clients")
 	list, ok := FindAction(d, "list_session_counters")

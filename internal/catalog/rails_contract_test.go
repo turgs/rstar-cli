@@ -259,6 +259,75 @@ func TestCatalogClientsIncludesDestroy(t *testing.T) {
 	}
 }
 
+// Sources: ReceptionStar docs/_api/20_significant_dates/significant-dates.md
+//
+//	app/controllers/clients/significant_dates_controller.rb
+//	config/routes/tenanted_api_routes.rb (nested under clients)
+func TestDispatchSignificantDatesMatchRailsNestedPaths(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Fatalf("method %s", r.Method)
+		}
+		switch r.URL.Path {
+		case "/api/v1/clients/01JCLIENT/significant_dates":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"significant_dates": []any{
+						map[string]any{
+							"id": "01JSDATE", "label": "Fee review", "occurs_on": "2026-07-01",
+							"status": "upcoming", "client_id": "01JCLIENT",
+						},
+					},
+				},
+				"rate_limit": map[string]any{"limit": 120, "remaining": 118, "reset": 60},
+			})
+		case "/api/v1/clients/01JCLIENT/significant_dates/01JSDATE":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"significant_date": map[string]any{
+						"id": "01JSDATE", "label": "Fee review", "occurs_on": "2026-07-01",
+						"flag_on": "2026-06-03", "remind_days_before": 28,
+						"status": "upcoming", "client_id": "01JCLIENT",
+					},
+				},
+				"rate_limit": map[string]any{"limit": 120, "remaining": 117, "reset": 60},
+			})
+		default:
+			t.Fatalf("path %s", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "tok")}
+	d.Client.HTTPClient = srv.Client()
+
+	res, err := d.Call(context.Background(), "clients", "list_significant_dates", map[string]any{
+		"client_id": "01JCLIENT",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := res.Data.(map[string]any)
+	if _, ok := data["significant_dates"]; !ok {
+		t.Fatalf("want significant_dates key, got %#v", data)
+	}
+	if nested, ok := data["data"]; ok {
+		t.Fatalf("double-wrapped data: %#v", nested)
+	}
+
+	res, err = d.Call(context.Background(), "clients", "show_significant_date", map[string]any{
+		"client_id": "01JCLIENT",
+		"id":        "01JSDATE",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sd := res.Data.(map[string]any)["significant_date"].(map[string]any)
+	if sd["id"] != "01JSDATE" || sd["remind_days_before"] != float64(28) {
+		t.Fatalf("%#v", sd)
+	}
+}
+
 // Sources: ReceptionStar docs/_api/21_session_counters/session-counters.md
 //
 //	app/controllers/clients/session_counters_controller.rb

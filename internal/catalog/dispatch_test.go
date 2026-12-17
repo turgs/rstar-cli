@@ -617,3 +617,100 @@ func TestReportsTaxSummaryOmitDetailWhenFalse(t *testing.T) {
 		t.Fatalf("false include_detail must be omitted: %q", gotQuery)
 	}
 }
+
+func TestClientsSignificantDatesReads(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/v1/clients/cli1/significant_dates" && r.Method == http.MethodGet:
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"significant_dates": []any{
+						map[string]any{"id": "sd1", "label": "NDIS plan end", "occurs_on": "2026-12-01"},
+					},
+				},
+				"rate_limit": map[string]any{"limit": 120, "remaining": 119, "reset": 60},
+			})
+		case r.URL.Path == "/api/v1/clients/cli1/significant_dates/sd1" && r.Method == http.MethodGet:
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"significant_date": map[string]any{
+						"id": "sd1", "label": "NDIS plan end", "occurs_on": "2026-12-01", "client_id": "cli1",
+					},
+				},
+			})
+		default:
+			t.Fatalf("unexpected %s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "t")}
+	d.Client.HTTPClient = srv.Client()
+
+	res, err := d.Call(context.Background(), "clients", "list_significant_dates", map[string]any{
+		"client_id": "cli1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary != "significant dates listed" {
+		t.Fatalf("%+v", res)
+	}
+	dates := res.Data.(map[string]any)["significant_dates"].([]any)
+	if len(dates) != 1 {
+		t.Fatalf("%#v", res.Data)
+	}
+	if res.Meta == nil || res.Meta["rate_limit"] == nil {
+		t.Fatalf("meta %#v", res.Meta)
+	}
+
+	res, err = d.Call(context.Background(), "clients", "show_significant_date", map[string]any{
+		"client_id": "cli1",
+		"id":        "sd1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary != "significant date sd1" {
+		t.Fatalf("%+v", res)
+	}
+	sd := res.Data.(map[string]any)["significant_date"].(map[string]any)
+	if sd["id"] != "sd1" || sd["label"] != "NDIS plan end" {
+		t.Fatalf("%#v", sd)
+	}
+}
+
+func TestClientsSignificantDatesRequireClientID(t *testing.T) {
+	d := &Dispatcher{Client: apiclient.New("https://example.com", "t")}
+	_, err := d.Call(context.Background(), "clients", "list_significant_dates", nil)
+	if output.AsCLIError(err).Body.Code != output.CodeUsage {
+		t.Fatalf("list: got %v", err)
+	}
+	_, err = d.Call(context.Background(), "clients", "show_significant_date", map[string]any{"id": "sd1"})
+	if output.AsCLIError(err).Body.Code != output.CodeUsage {
+		t.Fatalf("show missing client_id: got %v", err)
+	}
+	_, err = d.Call(context.Background(), "clients", "show_significant_date", map[string]any{"client_id": "cli1"})
+	if output.AsCLIError(err).Body.Code != output.CodeUsage {
+		t.Fatalf("show missing id: got %v", err)
+	}
+}
+
+func TestClientsSignificantDatesPathInjectionRejected(t *testing.T) {
+	d := &Dispatcher{Client: apiclient.New("https://example.com", "t")}
+	for _, bad := range []string{"../admin", "a/b", "a%2Fb"} {
+		_, err := d.Call(context.Background(), "clients", "list_significant_dates", map[string]any{
+			"client_id": bad,
+		})
+		if err == nil || output.AsCLIError(err).Body.Code != output.CodeUsage {
+			t.Fatalf("list client_id %q: got %v", bad, err)
+		}
+		_, err = d.Call(context.Background(), "clients", "show_significant_date", map[string]any{
+			"client_id": "cli1",
+			"id":        bad,
+		})
+		if err == nil || output.AsCLIError(err).Body.Code != output.CodeUsage {
+			t.Fatalf("show id %q: got %v", bad, err)
+		}
+	}
+}
