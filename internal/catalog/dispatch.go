@@ -296,6 +296,31 @@ func (d *Dispatcher) dispatchClients(ctx context.Context, act Action, params map
 			return nil, err
 		}
 		return &Result{Data: res.Data(), Summary: "session counter " + id, Meta: metaFrom(res)}, nil
+	case "list_callouts":
+		// Rails: GET /clients/:client_id/callouts — ordered by position; no pagination.
+		clientID, err := requireClientID(params)
+		if err != nil {
+			return nil, err
+		}
+		res, err := d.Client.Get(ctx, "/clients/"+url.PathEscape(clientID)+"/callouts", nil)
+		if err != nil {
+			return nil, err
+		}
+		return listResult(res, "callouts listed"), nil
+	case "show_callout":
+		clientID, err := requireClientID(params)
+		if err != nil {
+			return nil, err
+		}
+		id, err := requireID(params)
+		if err != nil {
+			return nil, err
+		}
+		res, err := d.Client.Get(ctx, "/clients/"+url.PathEscape(clientID)+"/callouts/"+url.PathEscape(id), nil)
+		if err != nil {
+			return nil, err
+		}
+		return &Result{Data: res.Data(), Summary: "callout " + id, Meta: metaFrom(res)}, nil
 	default:
 		return nil, output.NewError(output.CodeUnknownAction, act.Name, output.ExitUsage)
 	}

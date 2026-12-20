@@ -42,9 +42,9 @@ func TestMCPClientsSignificantDatesReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	dom := s.Domains()[0]
-	// list, search, show, significant_dates x2, session_counters x2
-	if len(dom.Actions) != 7 {
-		t.Fatalf("expected 7 readonly clients actions, got %d: %+v", len(dom.Actions), dom.Actions)
+	// list, search, show, significant_dates x2, session_counters x2, callouts x2
+	if len(dom.Actions) != 9 {
+		t.Fatalf("expected 9 readonly clients actions, got %d: %+v", len(dom.Actions), dom.Actions)
 	}
 
 	calls := []map[string]any{

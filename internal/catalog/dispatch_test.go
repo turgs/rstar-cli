@@ -287,6 +287,104 @@ func TestClientsSessionCountersRequireClientID(t *testing.T) {
 	}
 }
 
+func TestCalloutPathInjectionRejected(t *testing.T) {
+	d := &Dispatcher{Client: apiclient.New("https://example.com", "t")}
+	for _, id := range []string{"a/b", "../admin", "a%2Fb"} {
+		_, err := d.Call(context.Background(), "clients", "list_callouts", map[string]any{"client_id": id})
+		if err == nil {
+			t.Fatalf("list client_id %q: expected reject", id)
+		}
+		if output.AsCLIError(err).Body.Code != output.CodeUsage {
+			t.Fatalf("list client_id %q: got %v", id, err)
+		}
+		_, err = d.Call(context.Background(), "clients", "show_callout", map[string]any{
+			"client_id": "ok", "id": id,
+		})
+		if err == nil {
+			t.Fatalf("show id %q: expected reject", id)
+		}
+		if output.AsCLIError(err).Body.Code != output.CodeUsage {
+			t.Fatalf("show id %q: got %v", id, err)
+		}
+	}
+}
+
+func TestClientsListAndShowCallouts(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/v1/clients/cli1/callouts" && r.Method == http.MethodGet:
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"callouts": []any{
+						map[string]any{"id": "co1", "content": "Prefers AM", "position": 0},
+					},
+				},
+				"rate_limit": map[string]any{"limit": 120, "remaining": 119, "reset": 60},
+			})
+		case r.URL.Path == "/api/v1/clients/cli1/callouts/co1" && r.Method == http.MethodGet:
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"callout": map[string]any{
+						"id": "co1", "content": "Prefers AM", "position": 0,
+						"client_id": "cli1", "created_by_user_id": "u1",
+					},
+				},
+			})
+		default:
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "t")}
+	d.Client.HTTPClient = srv.Client()
+
+	res, err := d.Call(context.Background(), "clients", "list_callouts", map[string]any{"client_id": "cli1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary != "callouts listed" {
+		t.Fatalf("%+v", res)
+	}
+	data := res.Data.(map[string]any)
+	if _, ok := data["callouts"]; !ok {
+		t.Fatalf("want callouts key, got %#v", data)
+	}
+	if res.Meta["rate_limit"] == nil {
+		t.Fatalf("meta rate_limit missing: %#v", res.Meta)
+	}
+
+	res, err = d.Call(context.Background(), "clients", "show_callout", map[string]any{
+		"client_id": "cli1", "id": "co1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary != "callout co1" {
+		t.Fatalf("%+v", res)
+	}
+	co := res.Data.(map[string]any)["callout"].(map[string]any)
+	if co["id"] != "co1" || co["content"] != "Prefers AM" {
+		t.Fatalf("%#v", co)
+	}
+}
+
+func TestClientsCalloutsRequireClientID(t *testing.T) {
+	d := &Dispatcher{Client: apiclient.New("https://example.com", "t")}
+	_, err := d.Call(context.Background(), "clients", "list_callouts", nil)
+	if output.AsCLIError(err).Body.Code != output.CodeUsage {
+		t.Fatalf("list: %v", err)
+	}
+	_, err = d.Call(context.Background(), "clients", "show_callout", map[string]any{"id": "co1"})
+	if output.AsCLIError(err).Body.Code != output.CodeUsage {
+		t.Fatalf("show missing client_id: %v", err)
+	}
+	_, err = d.Call(context.Background(), "clients", "show_callout", map[string]any{"client_id": "cli1"})
+	if output.AsCLIError(err).Body.Code != output.CodeUsage {
+		t.Fatalf("show missing id: %v", err)
+	}
+}
+
 func TestCalendarListRejectsUnknownQueryPollution(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()

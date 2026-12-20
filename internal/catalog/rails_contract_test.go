@@ -410,3 +410,83 @@ func TestDispatchSessionCountersMatchRails(t *testing.T) {
 		t.Fatalf("recent_draws %#v", sc["recent_draws"])
 	}
 }
+
+// Sources: ReceptionStar app/controllers/clients/callouts_controller.rb
+//
+//	app/views/clients/callouts/index.json.jb, show.json.jb, _callout.json.jb
+//	config/routes/tenanted_api_routes.rb (nested under clients)
+func TestDispatchCalloutsMatchRailsNestedPaths(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Fatalf("method %s", r.Method)
+		}
+		switch r.URL.Path {
+		case "/api/v1/clients/01JCLIENT/callouts":
+			if r.URL.RawQuery != "" {
+				t.Errorf("unexpected query %q", r.URL.RawQuery)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"callouts": []any{
+						map[string]any{
+							"id": "01JCO1", "content": "Allergic to latex", "position": 0,
+							"client_id": "01JCLIENT", "created_by_user_id": "01JU1",
+							"created_at": "2026-01-15T10:00:00Z", "updated_at": "2026-01-15T10:00:00Z",
+						},
+					},
+				},
+				"rate_limit": map[string]any{"limit": 120, "remaining": 118, "reset": 60},
+			})
+		case "/api/v1/clients/01JCLIENT/callouts/01JCO1":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"callout": map[string]any{
+						"id": "01JCO1", "content": "Allergic to latex", "position": 0,
+						"client_id": "01JCLIENT", "created_by_user_id": "01JU1",
+						"created_at": "2026-01-15T10:00:00Z", "updated_at": "2026-01-15T10:00:00Z",
+					},
+				},
+				"rate_limit": map[string]any{"limit": 120, "remaining": 117, "reset": 60},
+			})
+		default:
+			t.Fatalf("path %s", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "tok")}
+	d.Client.HTTPClient = srv.Client()
+
+	res, err := d.Call(context.Background(), "clients", "list_callouts", map[string]any{
+		"client_id": "01JCLIENT",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := res.Data.(map[string]any)
+	list, ok := data["callouts"].([]any)
+	if !ok || len(list) != 1 {
+		t.Fatalf("want callouts key, got %#v", data)
+	}
+	if nested, ok := data["data"]; ok {
+		t.Fatalf("double-wrapped data: %#v", nested)
+	}
+	row := list[0].(map[string]any)
+	if row["id"] != "01JCO1" || row["content"] != "Allergic to latex" || row["position"] != float64(0) {
+		t.Fatalf("row %#v", row)
+	}
+
+	res, err = d.Call(context.Background(), "clients", "show_callout", map[string]any{
+		"client_id": "01JCLIENT",
+		"id":        "01JCO1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	co := res.Data.(map[string]any)["callout"].(map[string]any)
+	if co["id"] != "01JCO1" || co["created_by_user_id"] != "01JU1" {
+		t.Fatalf("%#v", co)
+	}
+}

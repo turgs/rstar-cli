@@ -17,7 +17,7 @@ var (
 
 var clientsCmd = &cobra.Command{
 	Use:   "clients",
-	Short: "Client records and session counters (P1 PHI - handle carefully)",
+	Short: "Client records, callouts, and session counters (P1 PHI - handle carefully)",
 }
 
 var clientsListCmd = &cobra.Command{
@@ -159,6 +159,49 @@ var clientsSessionCounterShowCmd = &cobra.Command{
 	},
 }
 
+var clientsCalloutsListCmd = &cobra.Command{
+	Use:   "callouts CLIENT_ID",
+	Short: "List callouts (staff notes) for a client",
+	Args:  cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		d, _, err := dispatcher(false)
+		if err != nil {
+			return err
+		}
+		res, err := d.Call(ctx(), "clients", "list_callouts", map[string]any{
+			"client_id": args[0],
+		})
+		if err != nil {
+			return err
+		}
+		return printResult(res, output.Breadcrumb{
+			Label:   "show",
+			Command: "rstar clients callout CLIENT_ID CALLOUT_ID --json",
+			Hint:    "Replace CLIENT_ID and CALLOUT_ID with ids from the list",
+		})
+	},
+}
+
+var clientsCalloutShowCmd = &cobra.Command{
+	Use:   "callout CLIENT_ID CALLOUT_ID",
+	Short: "Show one callout (staff note) for a client",
+	Args:  cobra.ExactArgs(2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		d, _, err := dispatcher(false)
+		if err != nil {
+			return err
+		}
+		res, err := d.Call(ctx(), "clients", "show_callout", map[string]any{
+			"client_id": args[0],
+			"id":        args[1],
+		})
+		if err != nil {
+			return err
+		}
+		return printResult(res)
+	},
+}
+
 func init() {
 	clientsListCmd.Flags().IntVar(&clientsPage, "page", 0, "Page number")
 	clientsListCmd.Flags().IntVar(&clientsPerPage, "per-page", 0, "Page size (max 100)")
@@ -172,5 +215,7 @@ func init() {
 		clientsSignificantDateShowCmd,
 		clientsSessionCountersListCmd,
 		clientsSessionCounterShowCmd,
+		clientsCalloutsListCmd,
+		clientsCalloutShowCmd,
 	)
 }
