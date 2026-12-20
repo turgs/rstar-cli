@@ -51,9 +51,10 @@ type Domain struct {
 	Actions []Action `json:"actions"`
 }
 
-// All returns the v1 catalog. Identity, clients, calendar/billing reads,
-// settings location/practitioner reads, and reports tax summary are implemented;
-// remaining ADR domains stay discoverable via describe.
+// All returns the v1 catalog. Identity, clients, calendar/billing reads
+// (including tax types + tax calculation mode), settings location/practitioner
+// reads, and reports tax summary are implemented; remaining ADR domains stay
+// discoverable via describe.
 func All() []Domain {
 	return []Domain{
 		identityDomain(),
@@ -162,7 +163,7 @@ func billingDomain() Domain {
 		Key:   "billing",
 		Tool:  "rstar_billing",
 		Title: "ReceptionStar Billing",
-		Blurb: "Invoices, payments, credits, and unbilled appointment composites (P2; prefer sparse fields).",
+		Blurb: "Invoices, payments, credits, tax types/mode, and unbilled appointment composites (P2; prefer sparse fields).",
 		Actions: []Action{
 			{
 				Name: "list_invoices", Summary: "List invoices (paginated)",
@@ -221,6 +222,20 @@ func billingDomain() Domain {
 				Params: []Param{
 					{Name: "id", In: "path", Type: "string", Required: true},
 				},
+			},
+			{
+				// Rails: Api::V1::TaxTypesController#index — non-archived rates for invoice line tax_type_id.
+				Name: "list_tax_types", Summary: "List non-archived tax types (invoice line rates)",
+				ReadOnly: true, Implemented: true, Method: "GET", Path: "/tax_types",
+				Params: []Param{
+					{Name: "page", In: "query", Type: "integer"},
+					{Name: "per_page", In: "query", Type: "integer", Description: "Default 25, max 100"},
+				},
+			},
+			{
+				// Rails: Api::V1::TaxCalculationsController#show — practice mode for new/draft lines.
+				Name: "show_tax_calculation", Summary: "Show practice tax calculation mode (inclusive|exclusive|none)",
+				ReadOnly: true, Implemented: true, Method: "GET", Path: "/tax_calculation",
 			},
 			{
 				// Same eligibility set as Suggested Invoices (web) / InvoiceBatchCreationService preview.

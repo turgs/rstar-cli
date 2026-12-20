@@ -29,11 +29,13 @@ var (
 	creditsFields     string
 	unbilledPage      int
 	unbilledPerPage   int
+	taxTypesPage      int
+	taxTypesPerPage   int
 )
 
 var billingCmd = &cobra.Command{
 	Use:   "billing",
-	Short: "Invoices, payments, credits, and unbilled appointments",
+	Short: "Invoices, payments, credits, tax types/mode, and unbilled appointments",
 }
 
 var billingInvoicesListCmd = &cobra.Command{
@@ -229,6 +231,47 @@ var billingUnbilledCmd = &cobra.Command{
 	},
 }
 
+var billingTaxTypesListCmd = &cobra.Command{
+	Use:   "tax-types",
+	Short: "List non-archived tax types (invoice line rates)",
+	Args:  cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		d, _, err := dispatcher(false)
+		if err != nil {
+			return err
+		}
+		params := map[string]any{}
+		if taxTypesPage > 0 {
+			params["page"] = strconv.Itoa(taxTypesPage)
+		}
+		if taxTypesPerPage > 0 {
+			params["per_page"] = strconv.Itoa(taxTypesPerPage)
+		}
+		res, err := d.Call(ctx(), "billing", "list_tax_types", params)
+		if err != nil {
+			return err
+		}
+		return printResult(res)
+	},
+}
+
+var billingTaxCalculationShowCmd = &cobra.Command{
+	Use:   "tax-calculation",
+	Short: "Show practice tax calculation mode (inclusive|exclusive|none)",
+	Args:  cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		d, _, err := dispatcher(false)
+		if err != nil {
+			return err
+		}
+		res, err := d.Call(ctx(), "billing", "show_tax_calculation", nil)
+		if err != nil {
+			return err
+		}
+		return printResult(res)
+	},
+}
+
 func init() {
 	billingInvoicesListCmd.Flags().IntVar(&billingPage, "page", 0, "Page number")
 	billingInvoicesListCmd.Flags().IntVar(&billingPerPage, "per-page", 0, "Page size (max 100)")
@@ -256,6 +299,9 @@ func init() {
 	billingUnbilledCmd.Flags().IntVar(&unbilledPage, "page", 0, "Page number")
 	billingUnbilledCmd.Flags().IntVar(&unbilledPerPage, "per-page", 0, "Page size (max 100)")
 
+	billingTaxTypesListCmd.Flags().IntVar(&taxTypesPage, "page", 0, "Page number")
+	billingTaxTypesListCmd.Flags().IntVar(&taxTypesPerPage, "per-page", 0, "Page size (max 100)")
+
 	billingCmd.AddCommand(
 		billingInvoicesListCmd,
 		billingInvoiceShowCmd,
@@ -263,6 +309,8 @@ func init() {
 		billingPaymentShowCmd,
 		billingCreditsListCmd,
 		billingCreditShowCmd,
+		billingTaxTypesListCmd,
+		billingTaxCalculationShowCmd,
 		billingUnbilledCmd,
 	)
 }

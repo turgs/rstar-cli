@@ -135,6 +135,66 @@ func TestRailsCreditsListFilters(t *testing.T) {
 	}
 }
 
+// Rails contract: TaxTypesController#index + TaxCalculationsController#show.
+// Sources: ReceptionStar app/controllers/api/v1/tax_types_controller.rb
+//          app/controllers/api/v1/tax_calculations_controller.rb
+// Docs: docs/_api/14a_tax/tax.md
+
+func TestRailsTaxTypesListPagination(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/tax_types" {
+			t.Fatalf("%s %s", r.Method, r.URL.Path)
+		}
+		q := r.URL.Query()
+		if q.Get("page") != "1" || q.Get("per_page") != "100" {
+			t.Fatalf("query: %v", q)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data":       map[string]any{"tax_types": []any{}},
+			"pagination": map[string]any{"page": 1, "per_page": 100, "total_count": 0, "total_pages": 0},
+		})
+	}))
+	defer srv.Close()
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "t")}
+	d.Client.HTTPClient = srv.Client()
+	_, err := d.Call(context.Background(), "billing", "list_tax_types", map[string]any{
+		"page": 1, "per_page": 100,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRailsTaxCalculationShowPath(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/tax_calculation" {
+			t.Fatalf("%s %s", r.Method, r.URL.Path)
+		}
+		if r.URL.RawQuery != "" {
+			t.Fatalf("unexpected query %q", r.URL.RawQuery)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"data": map[string]any{
+				"tax_calculation": map[string]any{
+					"mode":    "exclusive",
+					"options": []any{"exclusive", "inclusive", "none"},
+				},
+			},
+		})
+	}))
+	defer srv.Close()
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "t")}
+	d.Client.HTTPClient = srv.Client()
+	res, err := d.Call(context.Background(), "billing", "show_tax_calculation", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calc := res.Data.(map[string]any)["tax_calculation"].(map[string]any)
+	if calc["mode"] != "exclusive" {
+		t.Fatalf("%#v", res.Data)
+	}
+}
+
 // Rails contract: Api::V1::Reports::TaxSummariesController#show
 // Source: ReceptionStar app/controllers/api/v1/reports/tax_summaries_controller.rb
 // Docs: docs/_api/22_tax_summary

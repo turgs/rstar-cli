@@ -3,9 +3,9 @@ name: rstar
 description: |
   Interact with ReceptionStar via the rstar CLI and stdio MCP. Use for practice
   identity, clients (including significant dates and session counters), calendar (appointments),
-  billing (invoices/unbilled), settings (locations and practitioners), reports
-  (tax summary), and (as the catalog grows) clinical metadata, intake, search,
-  and webhooks.
+  billing (invoices/unbilled/tax types and mode), settings (locations and
+  practitioners), reports (tax summary), and (as the catalog grows) clinical
+  metadata, intake, search, and webhooks.
 triggers:
   - rstar
   - /rstar
@@ -55,6 +55,8 @@ Need ReceptionStar data or action?
 ├── One payment? → rstar billing payment ID --json
 ├── Credits? → rstar billing credits --json
 ├── One credit? → rstar billing credit ID --json
+├── Tax types (invoice line rates)? → rstar billing tax-types --json
+├── Tax calculation mode? → rstar billing tax-calculation --json
 ├── Unbilled? → rstar billing unbilled --json
 ├── Locations? → rstar settings locations --json
 ├── Practitioners? → rstar settings practitioners --json
@@ -74,6 +76,7 @@ claude mcp add rstar -- rstar mcp --writes   # only when writes are required
 
 Call tools as `{"action":"list","params":{"search":"ann"}}` (clients),
 `{"action":"list","params":{"from_date":"2026-01-01"}}` (calendar),
+`{"action":"list_tax_types","params":{}}` or `{"action":"show_tax_calculation"}` (billing),
 `{"action":"list_locations","params":{}}` (settings), or
 `{"action":"tax_summary","params":{"from_date":"2026-01-01","to_date":"2026-01-31"}}` (reports).
 First call `{"action":"describe"}` on an unfamiliar tool.
