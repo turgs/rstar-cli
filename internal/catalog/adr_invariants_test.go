@@ -180,6 +180,7 @@ func TestADR_VerticalSliceIdentityClientsImplemented(t *testing.T) {
 	// Ticket turgs/rstar-issues#505: calendar + billing reads join that set.
 	// Ticket turgs/rstar-issues#611: settings location/practitioner reads join that set.
 	// Ticket turgs/rstar-issues#613: reports tax summary joins that set.
+	// Ticket turgs/rstar-issues#899: billing tax types + tax calculation reads.
 	for _, key := range []string{"identity", "clients", "calendar", "billing", "settings", "reports"} {
 		d, ok := ByKey(key)
 		if !ok {

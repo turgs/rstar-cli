@@ -439,6 +439,20 @@ func (d *Dispatcher) dispatchBilling(ctx context.Context, act Action, params map
 			return nil, err
 		}
 		return &Result{Data: res.Data(), Summary: "credit " + id, Meta: metaFrom(res)}, nil
+	case "list_tax_types":
+		q := url.Values{}
+		copyQuery(q, params, "page", "per_page")
+		res, err := d.Client.Get(ctx, "/tax_types", q)
+		if err != nil {
+			return nil, err
+		}
+		return listResult(res, "tax types listed"), nil
+	case "show_tax_calculation":
+		res, err := d.Client.Get(ctx, "/tax_calculation", nil)
+		if err != nil {
+			return nil, err
+		}
+		return &Result{Data: res.Data(), Summary: "tax calculation", Meta: metaFrom(res)}, nil
 	case "list_unbilled_appointments":
 		q := url.Values{}
 		copyQuery(q, params, "page", "per_page")
