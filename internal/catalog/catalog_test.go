@@ -114,6 +114,36 @@ func TestImplementedClientsSessionCounterReads(t *testing.T) {
 	}
 }
 
+func TestImplementedClientsCalloutReads(t *testing.T) {
+	d, _ := ByKey("clients")
+	list, ok := FindAction(d, "list_callouts")
+	if !ok || !list.Implemented || !list.ReadOnly || list.Method != "GET" ||
+		list.Path != "/clients/{client_id}/callouts" {
+		t.Fatalf("list_callouts binding: %+v ok=%v", list, ok)
+	}
+	show, ok := FindAction(d, "show_callout")
+	if !ok || !show.Implemented || !show.ReadOnly || show.Method != "GET" ||
+		show.Path != "/clients/{client_id}/callouts/{id}" {
+		t.Fatalf("show_callout binding: %+v ok=%v", show, ok)
+	}
+	hasClientID := false
+	for _, p := range list.Params {
+		if p.Name == "client_id" && p.Required && p.In == "path" {
+			hasClientID = true
+			break
+		}
+	}
+	if !hasClientID {
+		t.Fatal("list_callouts needs required path client_id")
+	}
+	// Writes stay off hosted MCP (board turgs/rstar-issues#900).
+	for _, name := range []string{"create_callout", "update_callout", "destroy_callout", "update_callout_positions"} {
+		if _, ok := FindAction(d, name); ok {
+			t.Fatalf("%s should not be catalogued yet", name)
+		}
+	}
+}
+
 func TestImplementedCalendarBillingReads(t *testing.T) {
 	cal, _ := ByKey("calendar")
 	for _, name := range []string{"list", "show", "list_appointment_types"} {

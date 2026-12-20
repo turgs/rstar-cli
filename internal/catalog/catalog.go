@@ -302,7 +302,7 @@ func clientsDomain() Domain {
 		Key:   "clients",
 		Tool:  "rstar_clients",
 		Title: "ReceptionStar Clients",
-		Blurb: "Client records and nested session counters (P1 PHI: treat carefully; never echo into public logs).",
+		Blurb: "Client records, callouts, significant dates, and session counters (P1 PHI: treat carefully; never echo into public logs).",
 		Actions: []Action{
 			{
 				Name: "list", Summary: "List clients (paginated; excludes archived)",
@@ -413,6 +413,23 @@ func clientsDomain() Domain {
 				Params: []Param{
 					{Name: "client_id", In: "path", Type: "string", Required: true, Description: "Parent client id"},
 					{Name: "id", In: "path", Type: "string", Required: true, Description: "Session counter id"},
+				},
+			},
+			{
+				// Nested under client: staff notes pinned on the client record.
+				// Rails: Clients::CalloutsController#index — ordered by position; no pagination.
+				Name: "list_callouts", Summary: "List callouts (staff notes) for a client",
+				ReadOnly: true, Implemented: true, Method: "GET", Path: "/clients/{client_id}/callouts",
+				Params: []Param{
+					{Name: "client_id", In: "path", Type: "string", Required: true, Description: "Parent client id"},
+				},
+			},
+			{
+				Name: "show_callout", Summary: "Show one callout (staff note) for a client",
+				ReadOnly: true, Implemented: true, Method: "GET", Path: "/clients/{client_id}/callouts/{id}",
+				Params: []Param{
+					{Name: "client_id", In: "path", Type: "string", Required: true, Description: "Parent client id"},
+					{Name: "id", In: "path", Type: "string", Required: true, Description: "Callout id"},
 				},
 			},
 		},
