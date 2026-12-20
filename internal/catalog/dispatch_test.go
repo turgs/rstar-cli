@@ -488,6 +488,64 @@ func TestBillingListAndShowPaymentsAndCredits(t *testing.T) {
 	}
 }
 
+func TestBillingListTaxTypesAndShowTaxCalculation(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/v1/tax_types" && r.Method == http.MethodGet:
+			q := r.URL.Query()
+			if q.Get("page") != "2" || q.Get("per_page") != "50" {
+				t.Fatalf("tax_types query %v", q)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{"tax_types": []any{
+					map[string]any{"id": "tt1", "name": "GST", "percentage": 10.0, "hide_on_invoices": false},
+				}},
+				"pagination": map[string]any{"page": 2, "per_page": 50, "total_count": 1, "total_pages": 1},
+			})
+		case r.URL.Path == "/api/v1/tax_calculation" && r.Method == http.MethodGet:
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"tax_calculation": map[string]any{
+						"mode":    "inclusive",
+						"options": []any{"exclusive", "inclusive", "none"},
+					},
+				},
+			})
+		default:
+			t.Fatalf("%s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+	d := &Dispatcher{Client: apiclient.New(srv.URL, "t")}
+	d.Client.HTTPClient = srv.Client()
+
+	res, err := d.Call(context.Background(), "billing", "list_tax_types", map[string]any{
+		"page": 2, "per_page": 50,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary != "tax types listed" {
+		t.Fatalf("%+v", res)
+	}
+	types := res.Data.(map[string]any)["tax_types"].([]any)
+	if len(types) != 1 || types[0].(map[string]any)["id"] != "tt1" {
+		t.Fatalf("%#v", res.Data)
+	}
+
+	res, err = d.Call(context.Background(), "billing", "show_tax_calculation", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary != "tax calculation" {
+		t.Fatalf("%+v", res)
+	}
+	calc := res.Data.(map[string]any)["tax_calculation"].(map[string]any)
+	if calc["mode"] != "inclusive" {
+		t.Fatalf("%#v", res.Data)
+	}
+}
+
 func TestSettingsListLocationsAndPractitioners(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {

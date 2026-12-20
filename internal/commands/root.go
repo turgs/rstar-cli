@@ -169,6 +169,8 @@ Live /api/v1 slice
   rstar calendar types --json
   rstar billing invoices --json
   rstar billing invoice ID --json
+  rstar billing tax-types --json
+  rstar billing tax-calculation --json
   rstar billing unbilled --json
   rstar settings locations --json
   rstar settings practitioners --json

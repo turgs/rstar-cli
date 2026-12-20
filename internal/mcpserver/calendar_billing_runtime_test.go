@@ -183,8 +183,9 @@ func TestMCPBillingPaymentsAndCreditsReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	dom := s.Domains()[0]
-	if len(dom.Actions) != 7 {
-		t.Fatalf("expected 7 readonly billing actions, got %d: %+v", len(dom.Actions), dom.Actions)
+	// 7 prior reads + list_tax_types + show_tax_calculation (turgs/rstar-issues#899)
+	if len(dom.Actions) != 9 {
+		t.Fatalf("expected 9 readonly billing actions, got %d: %+v", len(dom.Actions), dom.Actions)
 	}
 
 	calls := []map[string]any{
@@ -200,6 +201,61 @@ func TestMCPBillingPaymentsAndCreditsReads(t *testing.T) {
 		})
 		if err != nil || res.IsError {
 			t.Fatalf("%v: err=%v res=%+v", call["action"], err, res)
+		}
+	}
+}
+
+// Runtime proof for turgs/rstar-issues#899: stdio MCP → tax types + tax calculation.
+func TestMCPBillingTaxTypesAndTaxCalculation(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/tax_types":
+			if r.URL.Query().Get("per_page") != "10" {
+				t.Fatalf("tax_types query %v", r.URL.Query())
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{"tax_types": []any{
+					map[string]any{"id": "tt1", "name": "GST", "percentage": 10.0},
+				}},
+			})
+		case "/api/v1/tax_calculation":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"tax_calculation": map[string]any{"mode": "none", "options": []any{"exclusive", "inclusive", "none"}},
+				},
+			})
+		default:
+			t.Fatalf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+
+	client := apiclient.New(srv.URL, "tok")
+	client.HTTPClient = srv.Client()
+	s, err := New(client, catalog.ProfileInfo{}, Config{ReadOnly: true, Domains: []string{"billing"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dom := s.Domains()[0]
+
+	calls := []map[string]any{
+		{"action": "list_tax_types", "params": map[string]any{"per_page": 10}},
+		{"action": "show_tax_calculation", "params": map[string]any{}},
+	}
+	for _, call := range calls {
+		raw, _ := json.Marshal(call)
+		res, err := s.handleTool(context.Background(), nil, dom, &mcp.CallToolRequest{
+			Params: &mcp.CallToolParamsRaw{Name: dom.Tool, Arguments: raw},
+		})
+		if err != nil || res.IsError {
+			t.Fatalf("%v: err=%v res=%+v", call["action"], err, res)
+		}
+		text := res.Content[0].(*mcp.TextContent).Text
+		if call["action"] == "list_tax_types" && !strings.Contains(text, "GST") {
+			t.Fatalf("list_tax_types payload %s", text)
+		}
+		if call["action"] == "show_tax_calculation" && !strings.Contains(text, `"mode"`) {
+			t.Fatalf("show_tax_calculation payload %s", text)
 		}
 	}
 }

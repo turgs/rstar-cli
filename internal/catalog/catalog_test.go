@@ -134,12 +134,21 @@ func TestImplementedCalendarBillingReads(t *testing.T) {
 		"list_invoices", "show_invoice",
 		"list_payments", "show_payment",
 		"list_credits", "show_credit",
+		"list_tax_types", "show_tax_calculation",
 		"list_unbilled_appointments",
 	} {
 		a, ok := FindAction(bill, name)
 		if !ok || !a.Implemented || !a.ReadOnly || a.Method == "" || a.Path == "" {
 			t.Fatalf("billing.%s missing readonly binding: %+v ok=%v", name, a, ok)
 		}
+	}
+	taxTypes, _ := FindAction(bill, "list_tax_types")
+	if taxTypes.Path != "/tax_types" || taxTypes.Method != "GET" {
+		t.Fatalf("list_tax_types path/method: %+v", taxTypes)
+	}
+	taxCalc, _ := FindAction(bill, "show_tax_calculation")
+	if taxCalc.Path != "/tax_calculation" || taxCalc.Method != "GET" {
+		t.Fatalf("show_tax_calculation path/method: %+v", taxCalc)
 	}
 	a, ok := FindAction(bill, "invoice_unbilled_appointments")
 	if !ok || a.Implemented || !a.Synthetic {
